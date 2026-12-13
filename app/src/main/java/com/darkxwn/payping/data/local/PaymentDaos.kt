@@ -81,6 +81,16 @@ interface PaymentHistoryDao {
     @Query("UPDATE payment_history SET categoryUid = :targetCategoryUid WHERE categoryUid = :oldCategoryUid")
     suspend fun reassignCategory(oldCategoryUid: String, targetCategoryUid: String)
 
+    @Query(
+        "UPDATE payment_history SET categoryUid = :categoryUid " +
+            "WHERE reminderId = :reminderId OR (:reminderUid != '' AND reminderUid = :reminderUid)"
+    )
+    suspend fun updateCategoryForReminder(
+        reminderId: Long,
+        reminderUid: String,
+        categoryUid: String
+    )
+
     @Query("DELETE FROM payment_history WHERE id = :id")
     suspend fun deleteById(id: Long)
 

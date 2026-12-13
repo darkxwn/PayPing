@@ -80,6 +80,7 @@ import com.darkxwn.payping.ui.screens.HistoryScreen
 import com.darkxwn.payping.ui.screens.NotificationRulesScreen
 import com.darkxwn.payping.ui.screens.ReminderEditScreen
 import com.darkxwn.payping.ui.screens.RemindersScreen
+import com.darkxwn.payping.ui.screens.SecurityScreen
 import com.darkxwn.payping.ui.screens.SettingsScreen
 import com.darkxwn.payping.ui.screens.ThemeSettingsScreen
 import dev.chrisbanes.haze.HazeState
@@ -109,6 +110,7 @@ private object EditorRoute {
 private object SettingsRoutes {
     const val THEME = "settings/theme"
     const val CATEGORIES = "settings/categories"
+    const val SECURITY = "settings/security"
     const val NOTIFICATION_RULES = "settings/notification_rules"
     const val DISCLAIMER = "settings/disclaimer"
     const val ABOUT = "settings/about"
@@ -122,7 +124,14 @@ fun PayPingAppScreen(
     onPermissionResult: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val settings = uiState.settings
+
+    LaunchedEffect(uiState.isSettingsLoaded) {
+        if (uiState.isSettingsLoaded) {
+            viewModel.checkForUpdatesIfNeeded()
+        }
+    }
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -208,6 +217,7 @@ fun PayPingAppScreen(
     }
 
     val requestNotifications: () -> Unit = {
+        viewModel.suppressNextLock()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
@@ -220,6 +230,7 @@ fun PayPingAppScreen(
 
     val openExactAlarmSettings: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            viewModel.suppressNextLock()
             val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
                 data = Uri.parse("package:${context.packageName}")
             }
@@ -277,7 +288,14 @@ fun PayPingAppScreen(
                                 RemindersScreen(
                                     uiState = uiState,
                                     hasNotificationPermission = hasNotificationPermission,
+                                    availableUpdate = updateState.selectedRelease?.takeIf { !updateState.isBannerDismissed },
                                     onRequestNotificationPermission = requestNotifications,
+                                    onOpenUpdateClick = {
+                                        navController.navigate(SettingsRoutes.ABOUT)
+                                    },
+                                    onDismissUpdateBanner = {
+                                        viewModel.dismissUpdateBanner()
+                                    },
                                     onAddClick = {
                                         navController.navigate(EditorRoute.create(-1L))
                                     },
@@ -315,6 +333,9 @@ fun PayPingAppScreen(
                                     onOpenCategories = {
                                         navController.navigate(SettingsRoutes.CATEGORIES)
                                     },
+                                    onOpenSecurity = {
+                                        navController.navigate(SettingsRoutes.SECURITY)
+                                    },
                                     onDefaultCurrencyChange = { viewModel.setDefaultCurrency(it) },
                                     onRequestNotificationPermission = requestNotifications,
                                     onOpenExactAlarmSettings = openExactAlarmSettings,
@@ -322,10 +343,12 @@ fun PayPingAppScreen(
                                         navController.navigate(SettingsRoutes.NOTIFICATION_RULES)
                                     },
                                     onExportClick = {
+                                        viewModel.suppressNextLock()
                                         val fileName = "payping-backup-${LocalDate.now()}.json"
                                         exportBackupLauncher.launch(fileName)
                                     },
                                     onImportClick = {
+                                        viewModel.suppressNextLock()
                                         importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                                     },
                                     onConfirmImport = { mode ->
@@ -384,6 +407,20 @@ fun PayPingAppScreen(
                                 )
                             }
 
+                            composable(SettingsRoutes.SECURITY) {
+                                SecurityScreen(
+                                    settings = settings,
+                                    onAppLockEnabledChange = { viewModel.setAppLockEnabled(it) },
+                                    onAppLockTimeoutChange = { viewModel.setAppLockTimeout(it) },
+                                    onHideNotificationAmountsChange = { viewModel.setHideNotificationAmounts(it) },
+                                    onHideRecentsPreviewChange = { viewModel.setHideRecentsPreview(it) },
+                                    onShowMessage = { message ->
+                                        scope.launch { snackbarHostState.showSnackbar(message) }
+                                    },
+                                    onNavigateBack = { navController.popBackStack() }
+                                )
+                            }
+
                             composable(SettingsRoutes.DISCLAIMER) {
                                 DisclaimerScreen(
                                     liquidGlassLevel = settings.liquidGlassLevel,
@@ -394,6 +431,16 @@ fun PayPingAppScreen(
                             composable(SettingsRoutes.ABOUT) {
                                 AboutScreen(
                                     liquidGlassLevel = settings.liquidGlassLevel,
+                                    updateState = updateState,
+                                    includePreReleases = settings.includePreReleases,
+                                    onIncludePreReleasesChange = { viewModel.setIncludePreReleases(it) },
+                                    onCheckUpdates = { viewModel.checkForUpdates(manual = true) },
+                                    onSelectUpdateRelease = { viewModel.selectUpdateRelease(it) },
+                                    onDownloadOrInstallUpdate = {
+                                        viewModel.downloadOrInstallUpdate(context) { message ->
+                                            scope.launch { snackbarHostState.showSnackbar(message) }
+                                        }
+                                    },
                                     onNavigateBack = { navController.popBackStack() },
                                     onShowMessage = { message ->
                                         scope.launch { snackbarHostState.showSnackbar(message) }

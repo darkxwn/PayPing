@@ -3,6 +3,7 @@ package com.darkxwn.payping.domain.logic
 import com.darkxwn.payping.domain.backup.BackupSerializer
 import com.darkxwn.payping.domain.model.AppFont
 import com.darkxwn.payping.domain.model.AppLanguage
+import com.darkxwn.payping.domain.model.AppLockTimeout
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.AppThemeMode
 import com.darkxwn.payping.domain.model.BaseAccentColor
@@ -137,7 +138,12 @@ class MoneyAndBackupTest {
             liquidGlassLevel = LiquidGlassLevel.MAXIMUM,
             defaultCurrencyCode = "EUR",
             recentCurrencies = listOf("TRY", "USD", "RUB"),
-            notificationDoneActionMode = NotificationDoneActionMode.ALWAYS
+            notificationDoneActionMode = NotificationDoneActionMode.ALWAYS,
+            appLockEnabled = true,
+            appLockTimeout = AppLockTimeout.FIVE_MINUTES,
+            hideNotificationAmounts = true,
+            hideRecentsPreview = true,
+            includePreReleases = true
         )
 
         val encoded = BackupSerializer.encode(
@@ -202,6 +208,11 @@ class MoneyAndBackupTest {
         assertTrue(settings.customAccentColors.isEmpty())
         assertEquals(PaletteStyle.VIBRANT, settings.paletteStyle)
         assertEquals(NotificationDoneActionMode.DUE_DAY_ONLY, settings.notificationDoneActionMode)
+        assertFalse(settings.appLockEnabled)
+        assertEquals(AppLockTimeout.IMMEDIATE, settings.appLockTimeout)
+        assertFalse(settings.hideNotificationAmounts)
+        assertFalse(settings.hideRecentsPreview)
+        assertFalse(settings.includePreReleases)
         assertEquals(AppFont.SYSTEM, settings.appFont)
         assertEquals(BottomBarStyle.PINNED, settings.bottomBarStyle)
         assertEquals(LiquidGlassLevel.NONE, settings.liquidGlassLevel)

@@ -1,5 +1,8 @@
 package com.darkxwn.payping.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -22,12 +25,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -37,6 +43,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -46,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +79,7 @@ import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.domain.model.RecurrenceType
+import com.darkxwn.payping.domain.update.AppReleaseInfo
 import com.darkxwn.payping.ui.MainUiState
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
 import com.darkxwn.payping.ui.components.formatLocalDate
@@ -79,13 +88,17 @@ import com.darkxwn.payping.ui.components.paymentTypeLabel
 import com.darkxwn.payping.ui.components.recurrenceLabel
 import com.darkxwn.payping.ui.components.remindDayChipLabel
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RemindersScreen(
     uiState: MainUiState,
     hasNotificationPermission: Boolean,
+    availableUpdate: AppReleaseInfo? = null,
     onRequestNotificationPermission: () -> Unit,
+    onOpenUpdateClick: () -> Unit = {},
+    onDismissUpdateBanner: () -> Unit = {},
     onAddClick: () -> Unit,
     onEditClick: (Long) -> Unit,
     onMarkDoneClick: (Long, Long?) -> Unit,
@@ -93,12 +106,25 @@ fun RemindersScreen(
     modifier: Modifier = Modifier
 ) {
     var variableDoneReminder by remember { mutableStateOf<PaymentReminder?>(null) }
+    var confirmingDoneId by remember { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(confirmingDoneId) {
+        if (confirmingDoneId != null) {
+            delay(3_500L)
+            confirmingDoneId = null
+        }
+    }
 
     fun handleDoneTap(reminder: PaymentReminder) {
-        if (reminder.isVariableAmount) {
-            variableDoneReminder = reminder
+        if (confirmingDoneId == reminder.id) {
+            confirmingDoneId = null
+            if (reminder.isVariableAmount) {
+                variableDoneReminder = reminder
+            } else {
+                onMarkDoneClick(reminder.id, null)
+            }
         } else {
-            onMarkDoneClick(reminder.id, null)
+            confirmingDoneId = reminder.id
         }
     }
     Scaffold(
@@ -152,6 +178,16 @@ fun RemindersScreen(
                 }
             }
 
+            if (availableUpdate != null) {
+                item(key = "update_banner") {
+                    UpdateAvailableBanner(
+                        release = availableUpdate,
+                        onOpenClick = onOpenUpdateClick,
+                        onDismissClick = onDismissUpdateBanner
+                    )
+                }
+            }
+
             item(key = "summary_card") {
                 SummaryOverviewCards(
                     summary = uiState.summary,
@@ -179,7 +215,11 @@ fun RemindersScreen(
                             language = uiState.settings.language,
                             isOverdue = true,
                             isToday = false,
-                            onCardClick = { onEditClick(reminder.id) },
+                            isConfirmingDone = confirmingDoneId == reminder.id,
+                            onCardClick = {
+                                confirmingDoneId = null
+                                onEditClick(reminder.id)
+                            },
                             onDoneClick = { handleDoneTap(reminder) }
                         )
                     }
@@ -200,7 +240,11 @@ fun RemindersScreen(
                             language = uiState.settings.language,
                             isOverdue = false,
                             isToday = true,
-                            onCardClick = { onEditClick(reminder.id) },
+                            isConfirmingDone = confirmingDoneId == reminder.id,
+                            onCardClick = {
+                                confirmingDoneId = null
+                                onEditClick(reminder.id)
+                            },
                             onDoneClick = { handleDoneTap(reminder) }
                         )
                     }
@@ -221,7 +265,11 @@ fun RemindersScreen(
                             language = uiState.settings.language,
                             isOverdue = false,
                             isToday = false,
-                            onCardClick = { onEditClick(reminder.id) },
+                            isConfirmingDone = confirmingDoneId == reminder.id,
+                            onCardClick = {
+                                confirmingDoneId = null
+                                onEditClick(reminder.id)
+                            },
                             onDoneClick = { handleDoneTap(reminder) }
                         )
                     }
@@ -242,7 +290,11 @@ fun RemindersScreen(
                             language = uiState.settings.language,
                             isOverdue = false,
                             isToday = false,
-                            onCardClick = { onEditClick(reminder.id) },
+                            isConfirmingDone = confirmingDoneId == reminder.id,
+                            onCardClick = {
+                                confirmingDoneId = null
+                                onEditClick(reminder.id)
+                            },
                             onDoneClick = { handleDoneTap(reminder) }
                         )
                     }
@@ -302,6 +354,87 @@ private fun NotificationPermissionBanner(
                     text = stringResource(R.string.action_allow),
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateAvailableBanner(
+    release: AppReleaseInfo,
+    onOpenClick: () -> Unit,
+    onDismissClick: () -> Unit
+) {
+    Card(
+        onClick = onOpenClick,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.SystemUpdate,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.update_banner_title, release.tagName),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    if (release.isPreRelease) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.tertiaryContainer
+                        ) {
+                            Text(
+                                text = stringResource(R.string.update_prerelease_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.update_banner_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                )
+            }
+            TextButton(onClick = onOpenClick) {
+                Text(
+                    text = stringResource(R.string.update_banner_action),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            IconButton(
+                onClick = onDismissClick,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.action_cancel),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -458,6 +591,7 @@ private fun ReminderCard(
     language: AppLanguage,
     isOverdue: Boolean,
     isToday: Boolean,
+    isConfirmingDone: Boolean,
     onCardClick: () -> Unit,
     onDoneClick: () -> Unit
 ) {
@@ -466,6 +600,26 @@ private fun ReminderCard(
         isToday -> MaterialTheme.colorScheme.surfaceContainerHigh
         else -> MaterialTheme.colorScheme.surfaceContainerLow
     }
+    val cardBorderColor by animateColorAsState(
+        targetValue = if (isConfirmingDone) MaterialTheme.colorScheme.primary else Color.Transparent,
+        label = "doneConfirmBorder"
+    )
+    val doneContainerColor by animateColorAsState(
+        targetValue = if (isConfirmingDone) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+        },
+        label = "doneBtnContainer"
+    )
+    val doneContentColor by animateColorAsState(
+        targetValue = if (isConfirmingDone) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.primary
+        },
+        label = "doneBtnContent"
+    )
     val langTag = androidx.compose.runtime.remember(language) {
         language.resolvedLocaleTag(resolveSystemLanguageTag())
     }
@@ -474,6 +628,7 @@ private fun ReminderCard(
 
     Card(
         onClick = onCardClick,
+        border = if (isConfirmingDone) BorderStroke(1.5.dp, cardBorderColor) else null,
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
         Column(
@@ -656,21 +811,26 @@ private fun ReminderCard(
 
                 FilledTonalButton(
                     onClick = onDoneClick,
+                    modifier = Modifier.animateContentSize(),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                        contentColor = MaterialTheme.colorScheme.primary
+                        containerColor = doneContainerColor,
+                        contentColor = doneContentColor
                     )
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        imageVector = if (isConfirmingDone) Icons.Rounded.DoneAll else Icons.Rounded.Check,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = stringResource(R.string.action_mark_done),
-                        fontWeight = FontWeight.SemiBold
+                        text = stringResource(
+                            if (isConfirmingDone) R.string.action_confirm_done else R.string.action_mark_done
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

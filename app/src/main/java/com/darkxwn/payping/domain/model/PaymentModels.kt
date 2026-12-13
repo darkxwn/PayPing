@@ -35,6 +35,13 @@ enum class NotificationDoneActionMode {
     NEVER
 }
 
+enum class AppLockTimeout(val timeoutMillis: Long) {
+    IMMEDIATE(0L),
+    ONE_MINUTE(60_000L),
+    FIVE_MINUTES(300_000L),
+    TEN_MINUTES(600_000L)
+}
+
 enum class AppFont {
     SYSTEM,
     ROBOTO,
@@ -175,5 +182,10 @@ data class AppSettings(
     val liquidGlassLevel: LiquidGlassLevel = LiquidGlassLevel.NONE,
     val defaultCurrencyCode: String = CurrencyOption.RUB.code,
     val recentCurrencies: List<String> = emptyList(),
-    val notificationDoneActionMode: NotificationDoneActionMode = NotificationDoneActionMode.DUE_DAY_ONLY
+    val notificationDoneActionMode: NotificationDoneActionMode = NotificationDoneActionMode.DUE_DAY_ONLY,
+    val appLockEnabled: Boolean = false,
+    val appLockTimeout: AppLockTimeout = AppLockTimeout.IMMEDIATE,
+    val hideNotificationAmounts: Boolean = false,
+    val hideRecentsPreview: Boolean = false,
+    val includePreReleases: Boolean = false
 )

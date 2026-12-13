@@ -15,6 +15,7 @@
     <string name="bucket_upcoming">Ближайшие</string>
     <string name="bucket_later">Позже</string>
     <string name="action_mark_done">Готово</string>
+    <string name="action_confirm_done">Подтвердить</string>
     <string name="action_add_reminder">Добавить списание</string>
     <string name="empty_reminders_title">Пока нет списаний</string>
     <string name="empty_reminders_subtitle">Добавьте подписки, аренду, кредиты или налоги — PayPing заранее напомнит пополнить счёт.</string>
@@ -36,7 +37,7 @@
     <string name="remind_day_0">В день списания</string>
     <string name="remind_day_n">За %1$d дн.</string>
     <string name="remind_chip_0">В день</string>
-    <string name="remind_chip_n">-%1$d д.</string>
+    <string name="remind_chip_n">За %1$d д.</string>
 
     <!-- Editor Screen -->
     <string name="editor_title_new">Новое списание</string>
@@ -151,7 +152,23 @@
     <string name="about_license_badge">GNU GPLv3</string>
     <string name="about_description">Открытый и приватный помощник для контроля подписок, регулярных списаний и пробных периодов. Без рекламы, серверов и доступа к банкам.</string>
     <string name="about_check_updates">Проверить обновление</string>
-    <string name="about_update_stub_message">Проверка обновлений будет добавлена в следующем обновлении</string>
+    <string name="update_checking">Проверка обновлений…</string>
+    <string name="update_include_prereleases">Тестовые сборки (-pre)</string>
+    <string name="update_up_to_date">Установлена актуальная версия (v%1$s)</string>
+    <string name="update_check_failed">Не удалось проверить обновления</string>
+    <string name="update_available_title">Доступно обновление: %1$s</string>
+    <string name="update_banner_title">Доступно обновление %1$s</string>
+    <string name="update_banner_subtitle">Откройте раздел «О программе» для установки</string>
+    <string name="update_banner_action">Обновить</string>
+    <string name="update_prerelease_badge">Pre-release</string>
+    <string name="update_version_label">Версия</string>
+    <string name="update_download_and_install">Скачать и установить</string>
+    <string name="update_install_ready">Установить обновление</string>
+    <string name="update_downloading">Скачивание… %1$d%%</string>
+    <string name="update_downloading_indeterminate">Скачивание APK…</string>
+    <string name="update_download_failed">Не удалось скачать обновление</string>
+    <string name="update_install_permission_hint">Разрешите установку приложений для PayPing в настройках Android и нажмите «Установить»</string>
+    <string name="update_install_open_error">Не удалось запустить установщик</string>
     <string name="about_section_more">Ещё</string>
     <string name="about_github">GitHub</string>
     <string name="about_telegram">Telegram</string>
@@ -177,6 +194,12 @@
     <string name="notification_title_trial_in_days">Триал ещё %1$d дн.: %2$s</string>
     <string name="notification_body_trial_amount">Успейте отменить до списания • %1$s</string>
     <string name="notification_body_trial_with_note">Успейте отменить до списания • %1$s • %2$s</string>
+    <string name="notification_body_amount_hidden">Сумма скрыта</string>
+    <string name="notification_body_hidden_with_note">Сумма скрыта • %1$s</string>
+    <string name="notification_body_auto_hidden">Проверьте баланс</string>
+    <string name="notification_body_auto_hidden_with_note">Проверьте баланс • %1$s</string>
+    <string name="notification_body_trial_hidden">Успейте отменить до списания</string>
+    <string name="notification_body_trial_hidden_with_note">Успейте отменить до списания • %1$s</string>
 
     <!-- Stage 1: Payment Types, Categories, Badges, Currency Catalog -->
     <string name="field_payment_type_label">Тип списания</string>
@@ -225,4 +248,26 @@
     <string name="notification_done_due_day_hint">Кнопка «Готово» показывается в шторке только в день оплаты.</string>
     <string name="notification_done_always_hint">Кнопка «Готово» отображается во всех уведомлениях, включая ранние.</string>
     <string name="notification_done_never_hint">Уведомления приходят без кнопки — отмечать оплату нужно в приложении.</string>
+
+    <string name="settings_security">Безопасность</string>
+    <string name="security_section_lock">Блокировка входа</string>
+    <string name="security_lock_toggle_title">Системный PIN, ключ или отпечаток</string>
+    <string name="security_lock_toggle_desc">Запрашивать подтверждение личности при входе</string>
+    <string name="security_lock_unavailable">Сначала настройте PIN-код, графический ключ или отпечаток в настройках Android</string>
+    <string name="security_lock_timeout_label">Таймер блокировки</string>
+    <string name="security_timeout_immediate">Сразу</string>
+    <string name="security_timeout_1m">1 мин</string>
+    <string name="security_timeout_5m">5 мин</string>
+    <string name="security_timeout_10m">10 мин</string>
+    <string name="security_section_privacy">Приватность</string>
+    <string name="security_hide_notif_amounts_title">Скрывать суммы в уведомлениях</string>
+    <string name="security_hide_notif_amounts_desc">Показывать напоминания без суммы платежа</string>
+    <string name="security_hide_recents_title">Скрывать содержимое в недавних</string>
+    <string name="security_hide_recents_desc">Скрывать превью в списке запущенных приложений и на скриншотах</string>
+    <string name="security_prompt_title">Разблокировать PayPing</string>
+    <string name="security_prompt_subtitle">Подтвердите вход через PIN, ключ или отпечаток</string>
+    <string name="security_prompt_enable_subtitle">Подтвердите личность для включения блокировки</string>
+    <string name="security_lock_screen_title">PayPing заблокирован</string>
+    <string name="security_lock_screen_subtitle">Подтвердите вход по системному PIN, ключу или отпечатку</string>
+    <string name="security_action_unlock">Разблокировать</string>
 </resources>

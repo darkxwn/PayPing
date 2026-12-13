@@ -1,7 +1,7 @@
 # PayPing
 
-[![Build & Release PayPing](https://github.com/darkxwn/payping/actions/workflows/android-ci.yml/badge.svg)](https://github.com/darkxwn/payping/actions/workflows/android-ci.yml)
-[![Latest Release](https://img.shields.io/github/v/release/darkxwn/payping?label=Release&color=0E7C66)](https://github.com/darkxwn/payping/releases/latest)
+[![Build & Release PayPing](https://github.com/darkxwn/PayPing/actions/workflows/android-ci.yml/badge.svg)](https://github.com/darkxwn/PayPing/actions/workflows/android-ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/darkxwn/PayPing?label=Release&color=0E7C66)](https://github.com/darkxwn/PayPing/releases/latest)
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg)
 
@@ -11,17 +11,17 @@
 
 ## Скачать APK
 
-[![Download Universal](https://img.shields.io/badge/APK-Universal-0E7C66?logo=android&logoColor=white)](https://github.com/darkxwn/payping/releases/latest/download/payping-universal.apk)
-[![Download ARM64](https://img.shields.io/badge/APK-ARM64%20armv8-2E7D32?logo=android&logoColor=white)](https://github.com/darkxwn/payping/releases/latest/download/payping-arm64-v8a.apk)
-[![Download ARMv7](https://img.shields.io/badge/APK-ARMv7-388E3C?logo=android&logoColor=white)](https://github.com/darkxwn/payping/releases/latest/download/payping-armeabi-v7a.apk)
-[![Download x86_64](https://img.shields.io/badge/APK-x86__64%20x64-455A64?logo=android&logoColor=white)](https://github.com/darkxwn/payping/releases/latest/download/payping-x86_64.apk)
+[![Download Universal](https://img.shields.io/badge/APK-Universal-0E7C66?logo=android&logoColor=white)](https://github.com/darkxwn/PayPing/releases/latest/download/payping-universal.apk)
+[![Download ARM64](https://img.shields.io/badge/APK-ARM64%20armv8-2E7D32?logo=android&logoColor=white)](https://github.com/darkxwn/PayPing/releases/latest/download/payping-arm64-v8a.apk)
+[![Download ARMv7](https://img.shields.io/badge/APK-ARMv7-388E3C?logo=android&logoColor=white)](https://github.com/darkxwn/PayPing/releases/latest/download/payping-armeabi-v7a.apk)
+[![Download x86_64](https://img.shields.io/badge/APK-x86__64%20x64-455A64?logo=android&logoColor=white)](https://github.com/darkxwn/PayPing/releases/latest/download/payping-x86_64.apk)
 
 - **ARM64 (armv8)** — подойдёт для большинства современных смартфонов.
 - **ARMv7** — для более старых 32-битных устройств.
 - **x86_64 (x64)** — для эмуляторов и планшетов/устройств на x64.
 - **Universal** — универсальный файл, если не знаете архитектуру устройства.
 
-Все версии и описания изменений также доступны на странице [Releases](https://github.com/darkxwn/payping/releases).
+Все версии и описания изменений также доступны на странице [Releases](https://github.com/darkxwn/PayPing/releases).
 
 ## Основные возможности
 

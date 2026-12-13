@@ -113,7 +113,16 @@ class PaymentRepository(
                 createdAtEpochMillis = previous?.createdAtEpochMillis ?: reminder.createdAtEpochMillis.takeIf { it > 0L } ?: now,
                 updatedAtEpochMillis = now
             )
-            reminderDao.update(updated.toEntity())
+            database.withTransaction {
+                reminderDao.update(updated.toEntity())
+                if (previous == null || previous.categoryUid != updated.categoryUid) {
+                    historyDao.updateCategoryForReminder(
+                        reminderId = updated.id,
+                        reminderUid = updated.uid,
+                        categoryUid = updated.categoryUid
+                    )
+                }
+            }
             if (!updated.isArchived) {
                 alarmScheduler.scheduleReminder(updated)
             }

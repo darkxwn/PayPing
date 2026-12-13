@@ -2,6 +2,7 @@ package com.darkxwn.payping.domain.backup
 
 import com.darkxwn.payping.domain.model.AppFont
 import com.darkxwn.payping.domain.model.AppLanguage
+import com.darkxwn.payping.domain.model.AppLockTimeout
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.AppThemeMode
 import com.darkxwn.payping.domain.model.BaseAccentColor
@@ -55,7 +56,12 @@ data class BackupSettingsDto(
     val liquidGlassLevel: String? = null,
     val defaultCurrencyCode: String? = null,
     val recentCurrencies: List<String> = emptyList(),
-    val notificationDoneActionMode: String? = null
+    val notificationDoneActionMode: String? = null,
+    val appLockEnabled: Boolean = false,
+    val appLockTimeout: String? = null,
+    val hideNotificationAmounts: Boolean = false,
+    val hideRecentsPreview: Boolean = false,
+    val includePreReleases: Boolean = false
 )
 
 @Serializable
@@ -161,7 +167,12 @@ object BackupSerializer {
                     .filter(CurrencyCatalog::isSupported)
                     .distinct()
                     .take(3),
-                notificationDoneActionMode = settings.notificationDoneActionMode.name
+                notificationDoneActionMode = settings.notificationDoneActionMode.name,
+                appLockEnabled = settings.appLockEnabled,
+                appLockTimeout = settings.appLockTimeout.name,
+                hideNotificationAmounts = settings.hideNotificationAmounts,
+                hideRecentsPreview = settings.hideRecentsPreview,
+                includePreReleases = settings.includePreReleases
             ),
             categories = categories.filterNot { it.isBuiltIn }.map { category ->
                 BackupCategoryDto(
@@ -254,7 +265,12 @@ object BackupSerializer {
                     .distinct()
                     .take(3),
                 notificationDoneActionMode = enumValueOrNull<NotificationDoneActionMode>(dto.notificationDoneActionMode)
-                    ?: NotificationDoneActionMode.DUE_DAY_ONLY
+                    ?: NotificationDoneActionMode.DUE_DAY_ONLY,
+                appLockEnabled = dto.appLockEnabled,
+                appLockTimeout = enumValueOrNull<AppLockTimeout>(dto.appLockTimeout) ?: AppLockTimeout.IMMEDIATE,
+                hideNotificationAmounts = dto.hideNotificationAmounts,
+                hideRecentsPreview = dto.hideRecentsPreview,
+                includePreReleases = dto.includePreReleases
             )
         }
 

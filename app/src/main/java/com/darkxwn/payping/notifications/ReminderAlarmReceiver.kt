@@ -27,7 +27,8 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                         reminder = reminder,
                         daysBefore = daysBefore,
                         language = settings.language,
-                        doneActionMode = settings.notificationDoneActionMode
+                        doneActionMode = settings.notificationDoneActionMode,
+                        hideAmounts = settings.hideNotificationAmounts
                     )
                 }
             } finally {

@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.darkxwn.payping.domain.model.AppFont
 import com.darkxwn.payping.domain.model.AppLanguage
+import com.darkxwn.payping.domain.model.AppLockTimeout
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.AppThemeMode
 import com.darkxwn.payping.domain.model.BaseAccentColor
@@ -45,6 +46,11 @@ class SettingsRepository(private val context: Context) {
         val DEFAULT_CURRENCY = stringPreferencesKey("default_currency")
         val RECENT_CURRENCIES = stringPreferencesKey("recent_currencies")
         val NOTIFICATION_DONE_ACTION_MODE = stringPreferencesKey("notification_done_action_mode")
+        val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
+        val APP_LOCK_TIMEOUT = stringPreferencesKey("app_lock_timeout")
+        val HIDE_NOTIFICATION_AMOUNTS = booleanPreferencesKey("hide_notification_amounts")
+        val HIDE_RECENTS_PREVIEW = booleanPreferencesKey("hide_recents_preview")
+        val INCLUDE_PRE_RELEASES = booleanPreferencesKey("include_pre_releases")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -67,6 +73,11 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.NOTIFICATION_DONE_ACTION_MODE],
             NotificationDoneActionMode.DUE_DAY_ONLY
         )
+        val appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false
+        val appLockTimeout = enumOrDefault(prefs[Keys.APP_LOCK_TIMEOUT], AppLockTimeout.IMMEDIATE)
+        val hideNotificationAmounts = prefs[Keys.HIDE_NOTIFICATION_AMOUNTS] ?: false
+        val hideRecentsPreview = prefs[Keys.HIDE_RECENTS_PREVIEW] ?: false
+        val includePreReleases = prefs[Keys.INCLUDE_PRE_RELEASES] ?: false
 
         AppSettings(
             language = language,
@@ -83,7 +94,12 @@ class SettingsRepository(private val context: Context) {
             liquidGlassLevel = liquidGlassLevel,
             defaultCurrencyCode = currency,
             recentCurrencies = recentCurrencies,
-            notificationDoneActionMode = notificationDoneActionMode
+            notificationDoneActionMode = notificationDoneActionMode,
+            appLockEnabled = appLockEnabled,
+            appLockTimeout = appLockTimeout,
+            hideNotificationAmounts = hideNotificationAmounts,
+            hideRecentsPreview = hideRecentsPreview,
+            includePreReleases = includePreReleases
         )
     }
 
@@ -194,6 +210,36 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun setAppLockEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.APP_LOCK_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setAppLockTimeout(timeout: AppLockTimeout) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.APP_LOCK_TIMEOUT] = timeout.name
+        }
+    }
+
+    suspend fun setHideNotificationAmounts(hidden: Boolean) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.HIDE_NOTIFICATION_AMOUNTS] = hidden
+        }
+    }
+
+    suspend fun setHideRecentsPreview(hidden: Boolean) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.HIDE_RECENTS_PREVIEW] = hidden
+        }
+    }
+
+    suspend fun setIncludePreReleases(include: Boolean) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.INCLUDE_PRE_RELEASES] = include
+        }
+    }
+
     suspend fun recordRecentCurrency(currencyCode: String) {
         val validCode = CurrencyOption.fromCode(currencyCode).code
         context.settingsDataStore.edit { prefs ->
@@ -228,6 +274,11 @@ class SettingsRepository(private val context: Context) {
                 .take(3)
                 .joinToString(",")
             prefs[Keys.NOTIFICATION_DONE_ACTION_MODE] = imported.notificationDoneActionMode.name
+            prefs[Keys.APP_LOCK_ENABLED] = imported.appLockEnabled
+            prefs[Keys.APP_LOCK_TIMEOUT] = imported.appLockTimeout.name
+            prefs[Keys.HIDE_NOTIFICATION_AMOUNTS] = imported.hideNotificationAmounts
+            prefs[Keys.HIDE_RECENTS_PREVIEW] = imported.hideRecentsPreview
+            prefs[Keys.INCLUDE_PRE_RELEASES] = imported.includePreReleases
         }
     }
 

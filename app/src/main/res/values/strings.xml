@@ -15,6 +15,7 @@
     <string name="bucket_upcoming">Upcoming</string>
     <string name="bucket_later">Later</string>
     <string name="action_mark_done">Done</string>
+    <string name="action_confirm_done">Confirm</string>
     <string name="action_add_reminder">Add payment</string>
     <string name="empty_reminders_title">No upcoming payments yet</string>
     <string name="empty_reminders_subtitle">Add subscriptions, rent, loans, or taxes so PayPing reminds you in advance to top up your account.</string>
@@ -36,7 +37,7 @@
     <string name="remind_day_0">On due day</string>
     <string name="remind_day_n">%1$d d before</string>
     <string name="remind_chip_0">Due day</string>
-    <string name="remind_chip_n">-%1$dd</string>
+    <string name="remind_chip_n">%1$dd before</string>
 
     <!-- Editor Screen -->
     <string name="editor_title_new">New payment</string>
@@ -151,7 +152,23 @@
     <string name="about_license_badge">GNU GPLv3</string>
     <string name="about_description">Open-source, privacy-first assistant for subscriptions, recurring bills, and free trials. No ads, no servers, no bank logins.</string>
     <string name="about_check_updates">Check for updates</string>
-    <string name="about_update_stub_message">Automatic update check will be available in a future release</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_include_prereleases">Include test releases (-pre)</string>
+    <string name="update_up_to_date">You are on the latest version (v%1$s)</string>
+    <string name="update_check_failed">Could not check for updates</string>
+    <string name="update_available_title">Update available: %1$s</string>
+    <string name="update_banner_title">Update available: %1$s</string>
+    <string name="update_banner_subtitle">Tap to view release and install</string>
+    <string name="update_banner_action">Update</string>
+    <string name="update_prerelease_badge">Pre-release</string>
+    <string name="update_version_label">Version</string>
+    <string name="update_download_and_install">Download &amp; install</string>
+    <string name="update_install_ready">Install update</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_downloading_indeterminate">Downloading APK…</string>
+    <string name="update_download_failed">Download failed</string>
+    <string name="update_install_permission_hint">Allow installing apps from PayPing in Android settings, then tap Install</string>
+    <string name="update_install_open_error">Could not open package installer</string>
     <string name="about_section_more">More</string>
     <string name="about_github">GitHub</string>
     <string name="about_telegram">Telegram</string>
@@ -177,6 +194,12 @@
     <string name="notification_title_trial_in_days">Trial ends in %1$d days: %2$s</string>
     <string name="notification_body_trial_amount">Cancel before charge • %1$s</string>
     <string name="notification_body_trial_with_note">Cancel before charge • %1$s • %2$s</string>
+    <string name="notification_body_amount_hidden">Amount hidden</string>
+    <string name="notification_body_hidden_with_note">Amount hidden • %1$s</string>
+    <string name="notification_body_auto_hidden">Check your balance</string>
+    <string name="notification_body_auto_hidden_with_note">Check your balance • %1$s</string>
+    <string name="notification_body_trial_hidden">Cancel before charge</string>
+    <string name="notification_body_trial_hidden_with_note">Cancel before charge • %1$s</string>
 
     <!-- Stage 1: Payment Types, Categories, Badges, Currency Catalog -->
     <string name="field_payment_type_label">Payment type</string>
@@ -225,4 +248,26 @@
     <string name="notification_done_due_day_hint">The «Done» button is shown only in the notification on the due date.</string>
     <string name="notification_done_always_hint">The «Done» button appears in every notification, including early reminders.</string>
     <string name="notification_done_never_hint">Notifications appear without action buttons — mark payments as paid in the app.</string>
+
+    <string name="settings_security">Security</string>
+    <string name="security_section_lock">App lock</string>
+    <string name="security_lock_toggle_title">Device PIN, pattern, or fingerprint</string>
+    <string name="security_lock_toggle_desc">Require identity verification when opening PayPing</string>
+    <string name="security_lock_unavailable">Set up a PIN, pattern, password, or fingerprint in Android settings first</string>
+    <string name="security_lock_timeout_label">Lock timer</string>
+    <string name="security_timeout_immediate">Instant</string>
+    <string name="security_timeout_1m">1 min</string>
+    <string name="security_timeout_5m">5 min</string>
+    <string name="security_timeout_10m">10 min</string>
+    <string name="security_section_privacy">Privacy</string>
+    <string name="security_hide_notif_amounts_title">Hide amounts in notifications</string>
+    <string name="security_hide_notif_amounts_desc">Show reminders without payment amounts</string>
+    <string name="security_hide_recents_title">Hide content in Recents</string>
+    <string name="security_hide_recents_desc">Hide app preview in task switcher and block screenshots</string>
+    <string name="security_prompt_title">Unlock PayPing</string>
+    <string name="security_prompt_subtitle">Confirm with PIN, pattern, password, or fingerprint</string>
+    <string name="security_prompt_enable_subtitle">Confirm identity to enable app lock</string>
+    <string name="security_lock_screen_title">PayPing is locked</string>
+    <string name="security_lock_screen_subtitle">Verify with system PIN, pattern, or fingerprint to continue</string>
+    <string name="security_action_unlock">Unlock</string>
 </resources>

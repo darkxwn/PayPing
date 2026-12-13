@@ -57,7 +57,8 @@ object NotificationHelper {
         reminder: PaymentReminder,
         daysBefore: Int,
         language: AppLanguage,
-        doneActionMode: NotificationDoneActionMode = NotificationDoneActionMode.DUE_DAY_ONLY
+        doneActionMode: NotificationDoneActionMode = NotificationDoneActionMode.DUE_DAY_ONLY,
+        hideAmounts: Boolean = false
     ) {
         if (!hasNotificationPermission(context)) return
 
@@ -91,21 +92,41 @@ object NotificationHelper {
             }
         }
 
-        val body = when (reminder.paymentType) {
-            PaymentType.AUTO_DEBIT -> if (reminder.note.isNotBlank()) {
-                localizedCtx.getString(R.string.notification_body_auto_with_note, amountText, reminder.note)
-            } else {
-                localizedCtx.getString(R.string.notification_body_auto_amount, amountText)
+        val body = if (hideAmounts) {
+            when (reminder.paymentType) {
+                PaymentType.AUTO_DEBIT -> if (reminder.note.isNotBlank()) {
+                    localizedCtx.getString(R.string.notification_body_auto_hidden_with_note, reminder.note)
+                } else {
+                    localizedCtx.getString(R.string.notification_body_auto_hidden)
+                }
+                PaymentType.TRIAL -> if (reminder.note.isNotBlank()) {
+                    localizedCtx.getString(R.string.notification_body_trial_hidden_with_note, reminder.note)
+                } else {
+                    localizedCtx.getString(R.string.notification_body_trial_hidden)
+                }
+                PaymentType.MANUAL, PaymentType.INSTALLMENT -> if (reminder.note.isNotBlank()) {
+                    localizedCtx.getString(R.string.notification_body_hidden_with_note, reminder.note)
+                } else {
+                    localizedCtx.getString(R.string.notification_body_amount_hidden)
+                }
             }
-            PaymentType.TRIAL -> if (reminder.note.isNotBlank()) {
-                localizedCtx.getString(R.string.notification_body_trial_with_note, amountText, reminder.note)
-            } else {
-                localizedCtx.getString(R.string.notification_body_trial_amount, amountText)
-            }
-            PaymentType.MANUAL, PaymentType.INSTALLMENT -> if (reminder.note.isNotBlank()) {
-                localizedCtx.getString(R.string.notification_body_with_note, amountText, reminder.note)
-            } else {
-                localizedCtx.getString(R.string.notification_body_amount, amountText)
+        } else {
+            when (reminder.paymentType) {
+                PaymentType.AUTO_DEBIT -> if (reminder.note.isNotBlank()) {
+                    localizedCtx.getString(R.string.notification_body_auto_with_note, amountText, reminder.note)
+                } else {
+                    localizedCtx.getString(R.string.notification_body_auto_amount, amountText)
+                }
+                PaymentType.TRIAL -> if (reminder.note.isNotBlank()) {
+                    localizedCtx.getString(R.string.notification_body_trial_with_note, amountText, reminder.note)
+                } else {
+                    localizedCtx.getString(R.string.notification_body_trial_amount, amountText)
+                }
+                PaymentType.MANUAL, PaymentType.INSTALLMENT -> if (reminder.note.isNotBlank()) {
+                    localizedCtx.getString(R.string.notification_body_with_note, amountText, reminder.note)
+                } else {
+                    localizedCtx.getString(R.string.notification_body_amount, amountText)
+                }
             }
         }
 

@@ -4,18 +4,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -26,6 +23,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Payments
@@ -41,7 +39,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,21 +46,17 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.backup.ImportMode
 import com.darkxwn.payping.domain.model.AppLanguage
@@ -82,6 +75,7 @@ fun SettingsScreen(
     onLanguageChange: (AppLanguage) -> Unit,
     onOpenThemeSettings: () -> Unit,
     onOpenCategories: () -> Unit,
+    onOpenSecurity: () -> Unit,
     onDefaultCurrencyChange: (String) -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
@@ -282,6 +276,17 @@ fun SettingsScreen(
                         title = stringResource(R.string.settings_categories),
                         onClick = onOpenCategories
                     )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+
+                    SettingsNavigationRow(
+                        icon = Icons.Rounded.Lock,
+                        title = stringResource(R.string.settings_security),
+                        onClick = onOpenSecurity
+                    )
                 }
             }
 
@@ -342,42 +347,23 @@ fun SettingsScreen(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             ) {
-                val density = LocalDensity.current
-                var maxBackupButtonHeightPx by remember(settings.language) { mutableIntStateOf(0) }
-                val sharedBackupButtonHeight = max(
-                    72.dp,
-                    with(density) { maxBackupButtonHeightPx.toDp() }
-                )
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    BackupActionButton(
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    BackupSettingRow(
                         icon = Icons.Rounded.Upload,
                         title = stringResource(R.string.settings_export_json),
                         subtitle = stringResource(R.string.settings_export_desc),
-                        minHeight = sharedBackupButtonHeight,
-                        onMeasuredHeightPx = { height ->
-                            if (height > maxBackupButtonHeightPx) {
-                                maxBackupButtonHeightPx = height
-                            }
-                        },
                         onClick = onExportClick
                     )
 
-                    BackupActionButton(
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+
+                    BackupSettingRow(
                         icon = Icons.Rounded.Download,
                         title = stringResource(R.string.settings_import_json),
                         subtitle = stringResource(R.string.settings_import_desc),
-                        minHeight = sharedBackupButtonHeight,
-                        onMeasuredHeightPx = { height ->
-                            if (height > maxBackupButtonHeightPx) {
-                                maxBackupButtonHeightPx = height
-                            }
-                        },
                         onClick = onImportClick
                     )
                 }
@@ -482,35 +468,35 @@ private fun SettingsNavigationRow(
 }
 
 @Composable
-private fun BackupActionButton(
+private fun BackupSettingRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    minHeight: Dp,
-    onMeasuredHeightPx: (Int) -> Unit,
     onClick: () -> Unit
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = minHeight)
-            .onSizeChanged { size -> onMeasuredHeightPx(size.height) }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(imageVector = icon, contentDescription = null)
-        Spacer(modifier = Modifier.width(12.dp))
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                minLines = 2
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
