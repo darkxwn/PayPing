@@ -4,10 +4,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.darkxwn.payping.PayPingApp
+import com.darkxwn.payping.domain.logic.NotificationScheduleCalculator
+import com.darkxwn.payping.domain.logic.toNotificationTimingPolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class ReminderAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -22,14 +26,26 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 val reminder = app.container.paymentRepository.getReminder(reminderId)
                 if (reminder != null) {
                     val settings = app.container.settingsRepository.getCurrentSettings()
-                    NotificationHelper.showReminderNotification(
-                        context = context.applicationContext,
-                        reminder = reminder,
-                        daysBefore = daysBefore,
-                        language = settings.language,
-                        doneActionMode = settings.notificationDoneActionMode,
-                        hideAmounts = settings.hideNotificationAmounts
-                    )
+                    val policy = settings.toNotificationTimingPolicy()
+                    val zone = ZoneId.systemDefault()
+                    val now = ZonedDateTime.now(zone)
+                    if (NotificationScheduleCalculator.isWithinQuietHours(now, policy)) {
+                        val deferred = NotificationScheduleCalculator.adjustForQuietHours(now, policy, zone)
+                        app.container.alarmScheduler.scheduleExactTrigger(
+                            reminderId = reminder.id,
+                            daysBefore = daysBefore,
+                            triggerAtEpochMillis = deferred.toInstant().toEpochMilli()
+                        )
+                    } else {
+                        NotificationHelper.showReminderNotification(
+                            context = context.applicationContext,
+                            reminder = reminder,
+                            daysBefore = daysBefore,
+                            language = settings.language,
+                            doneActionMode = settings.notificationDoneActionMode,
+                            hideAmounts = settings.hideNotificationAmounts
+                        )
+                    }
                 }
             } finally {
                 pendingResult.finish()

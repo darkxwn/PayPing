@@ -1,6 +1,10 @@
 package com.darkxwn.payping.ui.components
 
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,18 +33,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -49,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +67,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -66,11 +78,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.CategoryCatalog
 import com.darkxwn.payping.domain.model.PaymentCategory
+import com.darkxwn.payping.domain.model.RecurrenceType
+import com.darkxwn.payping.domain.model.ReminderConstants
 import com.darkxwn.payping.domain.model.ServiceBadgeCatalog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -512,6 +529,13 @@ fun CategoryEditorDialog(
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private enum class BadgePickerMode {
+    TEXT,
+    ICON,
+    SERVICE
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ServiceBadgePickerSheet(
     titleForPreview: String,
@@ -526,8 +550,27 @@ fun ServiceBadgePickerSheet(
     val langTag = remember(language) {
         language.resolvedLocaleTag(resolveSystemLanguageTag())
     }
-    var useServiceIcon by remember { mutableStateOf(!initialIconKey.isNullOrBlank()) }
-    var selectedIconKey by remember { mutableStateOf(initialIconKey ?: ServiceBadgeCatalog.presets.first().key) }
+    var mode by remember {
+        mutableStateOf(
+            when {
+                ServiceBadgeCatalog.isStandardIconKey(initialIconKey) -> BadgePickerMode.ICON
+                ServiceBadgeCatalog.findByKey(initialIconKey) != null -> BadgePickerMode.SERVICE
+                else -> BadgePickerMode.TEXT
+            }
+        )
+    }
+    var selectedStdIconKey by remember {
+        mutableStateOf(
+            ServiceBadgeCatalog.standardIconKeyOrNull(initialIconKey)
+                ?: CategoryCatalog.CATEGORY_ICON_KEYS.first()
+        )
+    }
+    var selectedServiceKey by remember {
+        mutableStateOf(
+            ServiceBadgeCatalog.findByKey(initialIconKey)?.key
+                ?: ServiceBadgeCatalog.presets.first().key
+        )
+    }
     var customText by remember { mutableStateOf(initialText ?: "") }
     var selectedColorArgb by remember { mutableLongStateOf(initialColorArgb) }
     var serviceSearch by remember { mutableStateOf("") }
@@ -563,10 +606,15 @@ fun ServiceBadgePickerSheet(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val previewIconKey = when (mode) {
+                    BadgePickerMode.TEXT -> null
+                    BadgePickerMode.ICON -> ServiceBadgeCatalog.encodeStandardIconKey(selectedStdIconKey)
+                    BadgePickerMode.SERVICE -> selectedServiceKey
+                }
                 PaymentBadgeAvatar(
                     title = titleForPreview.ifBlank { "PayPing" },
-                    badgeIconKey = if (useServiceIcon) selectedIconKey else null,
-                    badgeText = if (useServiceIcon) null else customText,
+                    badgeIconKey = previewIconKey,
+                    badgeText = if (mode == BadgePickerMode.TEXT) customText else null,
                     badgeColorArgb = selectedColorArgb,
                     size = 52.dp
                 )
@@ -581,13 +629,14 @@ fun ServiceBadgePickerSheet(
 
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 val modes = listOf(
-                    false to R.string.badge_mode_monogram,
-                    true to R.string.badge_mode_service
+                    BadgePickerMode.TEXT to R.string.badge_mode_text_short,
+                    BadgePickerMode.ICON to R.string.badge_mode_icon_short,
+                    BadgePickerMode.SERVICE to R.string.badge_mode_service_short
                 )
-                modes.forEachIndexed { index, (isServiceMode, labelRes) ->
+                modes.forEachIndexed { index, (pickerMode, labelRes) ->
                     SegmentedButton(
-                        selected = useServiceIcon == isServiceMode,
-                        onClick = { useServiceIcon = isServiceMode },
+                        selected = mode == pickerMode,
+                        onClick = { mode = pickerMode },
                         shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
                         icon = {}
                     ) {
@@ -600,91 +649,145 @@ fun ServiceBadgePickerSheet(
                 }
             }
 
-            if (!useServiceIcon) {
-                OutlinedTextField(
-                    value = customText,
-                    onValueChange = { raw ->
-                        customText = ServiceBadgeCatalog.takeCodePoints(raw, 2)
-                    },
-                    label = { Text(stringResource(R.string.badge_monogram_label)) },
-                    placeholder = {
-                        Text(
-                            ServiceBadgeCatalog.deriveMonogram(
-                                titleForPreview.ifBlank { "PP" },
-                                null
+            when (mode) {
+                BadgePickerMode.TEXT -> {
+                    OutlinedTextField(
+                        value = customText,
+                        onValueChange = { raw ->
+                            customText = ServiceBadgeCatalog.takeCodePoints(raw, 2)
+                        },
+                        label = { Text(stringResource(R.string.badge_monogram_label)) },
+                        placeholder = {
+                            Text(
+                                ServiceBadgeCatalog.deriveMonogram(
+                                    titleForPreview.ifBlank { "PP" },
+                                    null
+                                )
                             )
-                        )
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                OutlinedTextField(
-                    value = serviceSearch,
-                    onValueChange = { serviceSearch = it },
-                    placeholder = { Text(stringResource(R.string.badge_service_search)) },
-                    leadingIcon = { Icon(imageVector = Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = if (serviceSearch.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { serviceSearch = "" }) {
-                                Icon(imageVector = Icons.Rounded.Close, contentDescription = null)
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                BadgePickerMode.ICON -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(6),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 200.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(CategoryCatalog.CATEGORY_ICON_KEYS, key = { it }) { iconKey ->
+                            val isSelected = selectedStdIconKey == iconKey
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isSelected) {
+                                            Color(selectedColorArgb)
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerLow
+                                        }
+                                    )
+                                    .border(
+                                        width = if (isSelected) 2.dp else 1.dp,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                        },
+                                        shape = CircleShape
+                                    )
+                                    .clickable(role = Role.Button) { selectedStdIconKey = iconKey },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val selectedTint = if (Color(selectedColorArgb).luminance() > 0.55f) {
+                                    Color(0xFF111413)
+                                } else {
+                                    Color.White
+                                }
+                                Icon(
+                                    imageVector = categoryIconFor(iconKey),
+                                    contentDescription = null,
+                                    tint = if (isSelected) selectedTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(21.dp)
+                                )
                             }
                         }
-                    } else null,
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    }
+                }
 
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 220.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(filteredPresets, key = { it.key }) { spec ->
-                        val isSelected = selectedIconKey == spec.key
-                        Surface(
-                            onClick = {
-                                selectedIconKey = spec.key
-                                selectedColorArgb = spec.defaultColorArgb
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerLow
-                            },
-                            border = if (isSelected) {
-                                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                            } else {
-                                null
+                BadgePickerMode.SERVICE -> {
+                    OutlinedTextField(
+                        value = serviceSearch,
+                        onValueChange = { serviceSearch = it },
+                        placeholder = { Text(stringResource(R.string.badge_service_search)) },
+                        leadingIcon = { Icon(imageVector = Icons.Rounded.Search, contentDescription = null) },
+                        trailingIcon = if (serviceSearch.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { serviceSearch = "" }) {
+                                    Icon(imageVector = Icons.Rounded.Close, contentDescription = null)
+                                }
                             }
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                        } else null,
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(4),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 220.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(filteredPresets, key = { it.key }) { spec ->
+                            val isSelected = selectedServiceKey == spec.key
+                            Surface(
+                                onClick = {
+                                    selectedServiceKey = spec.key
+                                    selectedColorArgb = spec.defaultColorArgb
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                border = if (isSelected) {
+                                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                } else {
+                                    null
+                                }
                             ) {
-                                PaymentBadgeAvatar(
-                                    title = spec.localizedLabel(langTag),
-                                    badgeIconKey = spec.key,
-                                    badgeText = null,
-                                    badgeColorArgb = spec.defaultColorArgb,
-                                    size = 36.dp
-                                )
-                                Text(
-                                    text = spec.localizedLabel(langTag),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    PaymentBadgeAvatar(
+                                        title = spec.localizedLabel(langTag),
+                                        badgeIconKey = spec.key,
+                                        badgeText = null,
+                                        badgeColorArgb = spec.defaultColorArgb,
+                                        size = 36.dp
+                                    )
+                                    Text(
+                                        text = spec.localizedLabel(langTag),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -714,10 +817,18 @@ fun ServiceBadgePickerSheet(
 
             Button(
                 onClick = {
-                    if (useServiceIcon) {
-                        onApply(selectedIconKey, null, selectedColorArgb)
-                    } else {
-                        onApply(null, customText.trim().takeIf { it.isNotEmpty() }, selectedColorArgb)
+                    when (mode) {
+                        BadgePickerMode.TEXT -> onApply(
+                            null,
+                            customText.trim().takeIf { it.isNotEmpty() },
+                            selectedColorArgb
+                        )
+                        BadgePickerMode.ICON -> onApply(
+                            ServiceBadgeCatalog.encodeStandardIconKey(selectedStdIconKey),
+                            null,
+                            selectedColorArgb
+                        )
+                        BadgePickerMode.SERVICE -> onApply(selectedServiceKey, null, selectedColorArgb)
                     }
                     onDismiss()
                 },
@@ -798,6 +909,338 @@ private fun ColorCircleOption(
                 tint = checkTint,
                 modifier = Modifier.size(size * 0.45f)
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RecurrencePickerSheet(
+    selectedRecurrence: RecurrenceType,
+    onSelect: (RecurrenceType) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.field_recurrence_label),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+            RecurrenceType.entries.forEach { option ->
+                val selected = option == selectedRecurrence
+                Surface(
+                    onClick = {
+                        onSelect(option)
+                        onDismiss()
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = recurrenceLabel(option),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        RadioButton(
+                            selected = selected,
+                            onClick = null
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RemindDaysPickerSheet(
+    selectedDays: Set<Int>,
+    onConfirm: (Set<Int>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var currentSelection by remember(selectedDays) { mutableStateOf(selectedDays) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.remind_picker_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                if (currentSelection.isNotEmpty()) {
+                    TextButton(onClick = { currentSelection = emptySet() }) {
+                        Text(stringResource(R.string.action_clear_link))
+                    }
+                }
+            }
+
+            ReminderConstants.SUPPORTED_REMIND_DAYS.forEach { daysBefore ->
+                val checked = daysBefore in currentSelection
+                Surface(
+                    onClick = {
+                        currentSelection = if (checked) {
+                            currentSelection - daysBefore
+                        } else {
+                            currentSelection + daysBefore
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (checked) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = remindDayFullLabel(daysBefore),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = null
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Button(
+                onClick = {
+                    onConfirm(currentSelection)
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(R.string.action_confirm),
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+private data class InstalledAppEntry(
+    val packageName: String,
+    val label: String,
+    val icon: ImageBitmap?
+)
+
+fun resolveInstalledAppLabel(context: Context, packageName: String): String? = runCatching {
+    val pm = context.packageManager
+    val appInfo = pm.getApplicationInfo(packageName, 0)
+    pm.getApplicationLabel(appInfo).toString()
+}.getOrNull()
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppPackagePickerSheet(
+    onSelectApp: (packageName: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var search by remember { mutableStateOf("") }
+    var apps by remember { mutableStateOf<List<InstalledAppEntry>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }
+            val resolveInfos = pm.queryIntentActivities(launcherIntent, PackageManager.MATCH_ALL)
+            val seen = HashSet<String>()
+            resolveInfos.mapNotNull { info ->
+                val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+                if (pkg == context.packageName || !seen.add(pkg)) return@mapNotNull null
+                val label = info.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() } ?: pkg
+                val bitmap = runCatching {
+                    info.loadIcon(pm).toBitmap(width = 96, height = 96).asImageBitmap()
+                }.getOrNull()
+                InstalledAppEntry(packageName = pkg, label = label, icon = bitmap)
+            }.sortedBy { it.label.lowercase() }
+        }
+        isLoading = false
+    }
+
+    val filtered = remember(apps, search) {
+        val q = search.trim()
+        if (q.isEmpty()) apps
+        else apps.filter {
+            it.label.contains(q, ignoreCase = true) ||
+                it.packageName.contains(q, ignoreCase = true)
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.app_picker_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                placeholder = { Text(stringResource(R.string.app_picker_search)) },
+                leadingIcon = { Icon(imageVector = Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = if (search.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { search = "" }) {
+                            Icon(imageVector = Icons.Rounded.Close, contentDescription = null)
+                        }
+                    }
+                } else null,
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            when {
+                isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+
+                filtered.isEmpty() -> {
+                    Text(
+                        text = stringResource(R.string.app_picker_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 24.dp)
+                    )
+                }
+
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 380.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(filtered, key = { it.packageName }) { item ->
+                            Surface(
+                                onClick = {
+                                    onSelectApp(item.packageName)
+                                    onDismiss()
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (item.icon != null) {
+                                        Image(
+                                            bitmap = item.icon,
+                                            contentDescription = null,
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Apps,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(36.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = item.label,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = item.packageName,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

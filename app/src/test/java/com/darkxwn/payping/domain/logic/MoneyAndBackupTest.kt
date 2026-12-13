@@ -142,8 +142,17 @@ class MoneyAndBackupTest {
             appLockEnabled = true,
             appLockTimeout = AppLockTimeout.FIVE_MINUTES,
             hideNotificationAmounts = true,
-            hideRecentsPreview = true,
-            includePreReleases = true
+            includePreReleases = true,
+            defaultNotifyHour = 18,
+            defaultNotifyMinute = 45,
+            quietHoursEnabled = true,
+            quietHoursStartHour = 23,
+            quietHoursStartMinute = 15,
+            quietHoursEndHour = 7,
+            quietHoursEndMinute = 30,
+            eveningBeforeEnabled = true,
+            eveningBeforeHour = 20,
+            eveningBeforeMinute = 30
         )
 
         val encoded = BackupSerializer.encode(
@@ -211,8 +220,11 @@ class MoneyAndBackupTest {
         assertFalse(settings.appLockEnabled)
         assertEquals(AppLockTimeout.IMMEDIATE, settings.appLockTimeout)
         assertFalse(settings.hideNotificationAmounts)
-        assertFalse(settings.hideRecentsPreview)
         assertFalse(settings.includePreReleases)
+        assertEquals(10, settings.defaultNotifyHour)
+        assertEquals(0, settings.defaultNotifyMinute)
+        assertFalse(settings.quietHoursEnabled)
+        assertFalse(settings.eveningBeforeEnabled)
         assertEquals(AppFont.SYSTEM, settings.appFont)
         assertEquals(BottomBarStyle.PINNED, settings.bottomBarStyle)
         assertEquals(LiquidGlassLevel.NONE, settings.liquidGlassLevel)

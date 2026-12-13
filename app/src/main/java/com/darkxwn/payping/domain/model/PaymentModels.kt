@@ -186,6 +186,15 @@ data class AppSettings(
     val appLockEnabled: Boolean = false,
     val appLockTimeout: AppLockTimeout = AppLockTimeout.IMMEDIATE,
     val hideNotificationAmounts: Boolean = false,
-    val hideRecentsPreview: Boolean = false,
-    val includePreReleases: Boolean = false
+    val includePreReleases: Boolean = false,
+    val defaultNotifyHour: Int = ReminderConstants.DEFAULT_NOTIFY_HOUR,
+    val defaultNotifyMinute: Int = ReminderConstants.DEFAULT_NOTIFY_MINUTE,
+    val quietHoursEnabled: Boolean = false,
+    val quietHoursStartHour: Int = 22,
+    val quietHoursStartMinute: Int = 0,
+    val quietHoursEndHour: Int = 8,
+    val quietHoursEndMinute: Int = 0,
+    val eveningBeforeEnabled: Boolean = false,
+    val eveningBeforeHour: Int = 20,
+    val eveningBeforeMinute: Int = 0
 )

@@ -248,6 +248,17 @@
     <string name="notification_done_due_day_hint">Кнопка «Готово» показывается в шторке только в день оплаты.</string>
     <string name="notification_done_always_hint">Кнопка «Готово» отображается во всех уведомлениях, включая ранние.</string>
     <string name="notification_done_never_hint">Уведомления приходят без кнопки — отмечать оплату нужно в приложении.</string>
+    <string name="notification_timing_section">Время уведомлений</string>
+    <string name="notification_default_time_title">Время по умолчанию</string>
+    <string name="notification_default_time_desc">Подставляется при создании новых списаний</string>
+    <string name="notification_evening_before_title">Накануне вечером</string>
+    <string name="notification_evening_before_desc">Переносит напоминание за 1 день на выбранное вечернее время</string>
+    <string name="notification_evening_time_label">Время накануне</string>
+    <string name="notification_quiet_hours_section">Тихие часы</string>
+    <string name="notification_quiet_hours_title">Не беспокоить в тихие часы</string>
+    <string name="notification_quiet_hours_desc">Уведомления в этот период откладываются до его окончания</string>
+    <string name="notification_quiet_from">С</string>
+    <string name="notification_quiet_to">До</string>
 
     <string name="settings_security">Безопасность</string>
     <string name="security_section_lock">Блокировка входа</string>
@@ -262,12 +273,50 @@
     <string name="security_section_privacy">Приватность</string>
     <string name="security_hide_notif_amounts_title">Скрывать суммы в уведомлениях</string>
     <string name="security_hide_notif_amounts_desc">Показывать напоминания без суммы платежа</string>
-    <string name="security_hide_recents_title">Скрывать содержимое в недавних</string>
-    <string name="security_hide_recents_desc">Размывать экран приложения в списке недавних</string>
     <string name="security_prompt_title">Разблокировать PayPing</string>
     <string name="security_prompt_subtitle">Подтвердите вход через PIN, ключ или отпечаток</string>
     <string name="security_prompt_enable_subtitle">Подтвердите личность для включения блокировки</string>
     <string name="security_lock_screen_title">PayPing заблокирован</string>
     <string name="security_lock_screen_subtitle">Подтвердите вход по системному PIN, ключу или отпечатку</string>
     <string name="security_action_unlock">Разблокировать</string>
+
+    <string name="badge_mode_text_short">Текст</string>
+    <string name="badge_mode_icon_short">Иконка</string>
+    <string name="badge_mode_service_short">Сервис</string>
+
+    <string name="create_payment_title">Новое списание</string>
+    <string name="create_manual_title">Вручную</string>
+    <string name="create_manual_desc">Заполнить все поля самостоятельно</string>
+    <string name="create_from_template_title">Из шаблона</string>
+    <string name="create_from_template_desc">Популярные подписки и регулярные платежи</string>
+    <string name="template_picker_title">Выбор шаблона</string>
+    <string name="template_search_placeholder">Поиск шаблона…</string>
+    <string name="template_empty">Подходящих шаблонов нет</string>
+
+    <string name="editor_section_main">Основные</string>
+    <string name="editor_section_extra">Дополнительно</string>
+    <string name="editor_card_classification">Классификация</string>
+    <string name="editor_card_schedule">Расписание</string>
+    <string name="remind_picker_title">Напомнить заранее</string>
+    <string name="remind_none_label">Не выбрано</string>
+
+    <string name="field_service_link_label">Ссылка или приложение (необязательно)</string>
+    <string name="field_service_link_placeholder">https://… или выберите приложение</string>
+    <string name="action_choose_app">Выбрать приложение</string>
+    <string name="action_clear_link">Очистить</string>
+    <string name="app_picker_title">Привязка приложения</string>
+    <string name="app_picker_search">Поиск установленного приложения…</string>
+    <string name="app_picker_empty">Приложения не найдены</string>
+    <string name="linked_app_badge">Приложение: %1$s</string>
+
+    <string name="detail_screen_title">Списание</string>
+    <string name="action_edit_payment">Редактировать</string>
+    <string name="detail_next_payment">Следующее списание</string>
+    <string name="detail_note_label">Заметка</string>
+    <string name="detail_link_open">Открыть ссылку</string>
+    <string name="detail_app_open">Открыть приложение</string>
+    <string name="detail_app_open_named">Открыть %1$s</string>
+    <string name="detail_open_failed">Не удалось открыть ссылку или приложение</string>
+    <string name="detail_reminders_none">Без ранних напоминаний</string>
+    <string name="detail_not_found">Списание не найдено</string>
 </resources>

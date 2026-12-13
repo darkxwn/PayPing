@@ -151,6 +151,17 @@ data class ServicePresetSpec(
 }
 
 object ServiceBadgeCatalog {
+    const val STANDARD_ICON_PREFIX = "std:"
+
+    fun isStandardIconKey(raw: String?): Boolean =
+        raw != null && raw.startsWith(STANDARD_ICON_PREFIX) &&
+            raw.removePrefix(STANDARD_ICON_PREFIX) in CategoryCatalog.CATEGORY_ICON_KEYS
+
+    fun standardIconKeyOrNull(raw: String?): String? =
+        raw?.takeIf { isStandardIconKey(it) }?.removePrefix(STANDARD_ICON_PREFIX)
+
+    fun encodeStandardIconKey(iconKey: String): String = "$STANDARD_ICON_PREFIX$iconKey"
+
     val presets: List<ServicePresetSpec> = listOf(
         ServicePresetSpec("yandex_plus", "Яндекс", "Yandex", 0xFFFC3F1DL),
         ServicePresetSpec("sber", "Сбер", "Sber", 0xFF21A038L),

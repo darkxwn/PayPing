@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -78,6 +79,7 @@ import com.darkxwn.payping.ui.screens.CategoriesScreen
 import com.darkxwn.payping.ui.screens.DisclaimerScreen
 import com.darkxwn.payping.ui.screens.HistoryScreen
 import com.darkxwn.payping.ui.screens.NotificationRulesScreen
+import com.darkxwn.payping.ui.screens.ReminderDetailScreen
 import com.darkxwn.payping.ui.screens.ReminderEditScreen
 import com.darkxwn.payping.ui.screens.RemindersScreen
 import com.darkxwn.payping.ui.screens.SecurityScreen
@@ -101,10 +103,22 @@ private sealed class TopTab(
     data object Settings : TopTab("settings", R.string.nav_settings, Icons.Rounded.Settings)
 }
 
+private object DetailRoute {
+    const val ARG_ID = "reminderId"
+    const val PATTERN = "detail/{$ARG_ID}"
+    fun create(reminderId: Long): String = "detail/$reminderId"
+}
+
 private object EditorRoute {
     const val ARG_ID = "reminderId"
-    const val PATTERN = "editor/{$ARG_ID}"
-    fun create(reminderId: Long = -1L): String = "editor/$reminderId"
+    const val ARG_TEMPLATE_ID = "templateId"
+    const val PATTERN = "editor/{$ARG_ID}?$ARG_TEMPLATE_ID={$ARG_TEMPLATE_ID}"
+    fun create(reminderId: Long = -1L, templateId: String? = null): String =
+        if (templateId.isNullOrBlank()) {
+            "editor/$reminderId"
+        } else {
+            "editor/$reminderId?$ARG_TEMPLATE_ID=${Uri.encode(templateId)}"
+        }
 }
 
 private object SettingsRoutes {
@@ -299,8 +313,11 @@ fun PayPingAppScreen(
                                     onAddClick = {
                                         navController.navigate(EditorRoute.create(-1L))
                                     },
+                                    onAddTemplateClick = { templateId ->
+                                        navController.navigate(EditorRoute.create(-1L, templateId))
+                                    },
                                     onEditClick = { id ->
-                                        navController.navigate(EditorRoute.create(id))
+                                        navController.navigate(DetailRoute.create(id))
                                     },
                                     onMarkDoneClick = { id, overrideAmountMinor ->
                                         viewModel.markDone(id, overrideAmountMinor)
@@ -403,6 +420,13 @@ fun PayPingAppScreen(
                                 NotificationRulesScreen(
                                     settings = settings,
                                     onDoneActionModeChange = { viewModel.setNotificationDoneActionMode(it) },
+                                    onDefaultNotifyTimeChange = { h, m -> viewModel.setDefaultNotifyTime(h, m) },
+                                    onEveningBeforeEnabledChange = { viewModel.setEveningBeforeEnabled(it) },
+                                    onEveningBeforeTimeChange = { h, m -> viewModel.setEveningBeforeTime(h, m) },
+                                    onQuietHoursEnabledChange = { viewModel.setQuietHoursEnabled(it) },
+                                    onQuietHoursRangeChange = { sh, sm, eh, em ->
+                                        viewModel.setQuietHoursRange(sh, sm, eh, em)
+                                    },
                                     onNavigateBack = { navController.popBackStack() }
                                 )
                             }
@@ -413,7 +437,6 @@ fun PayPingAppScreen(
                                     onAppLockEnabledChange = { viewModel.setAppLockEnabled(it) },
                                     onAppLockTimeoutChange = { viewModel.setAppLockTimeout(it) },
                                     onHideNotificationAmountsChange = { viewModel.setHideNotificationAmounts(it) },
-                                    onHideRecentsPreviewChange = { viewModel.setHideRecentsPreview(it) },
                                     onShowMessage = { message ->
                                         scope.launch { snackbarHostState.showSnackbar(message) }
                                     },
@@ -449,12 +472,43 @@ fun PayPingAppScreen(
                             }
 
                             composable(
+                                route = DetailRoute.PATTERN,
+                                arguments = listOf(navArgument(DetailRoute.ARG_ID) { type = NavType.LongType })
+                            ) { entry ->
+                                val reminderId = entry.arguments?.getLong(DetailRoute.ARG_ID) ?: -1L
+                                ReminderDetailScreen(
+                                    reminderId = reminderId,
+                                    liveReminder = uiState.reminders.firstOrNull { it.id == reminderId },
+                                    customCategories = uiState.customCategories,
+                                    language = settings.language,
+                                    liquidGlassLevel = settings.liquidGlassLevel,
+                                    loadReminder = { id -> viewModel.loadReminder(id) },
+                                    onEditClick = { id ->
+                                        navController.navigate(EditorRoute.create(id))
+                                    },
+                                    onMarkDoneClick = { id, overrideAmountMinor ->
+                                        viewModel.markDone(id, overrideAmountMinor)
+                                    },
+                                    onNavigateBack = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable(
                                 route = EditorRoute.PATTERN,
-                                arguments = listOf(navArgument(EditorRoute.ARG_ID) { type = NavType.LongType })
+                                arguments = listOf(
+                                    navArgument(EditorRoute.ARG_ID) { type = NavType.LongType },
+                                    navArgument(EditorRoute.ARG_TEMPLATE_ID) {
+                                        type = NavType.StringType
+                                        nullable = true
+                                        defaultValue = null
+                                    }
+                                )
                             ) { entry ->
                                 val reminderId = entry.arguments?.getLong(EditorRoute.ARG_ID) ?: -1L
+                                val templateId = entry.arguments?.getString(EditorRoute.ARG_TEMPLATE_ID)
                                 ReminderEditScreen(
                                     reminderId = reminderId,
+                                    templateId = templateId,
                                     defaultCurrencyCode = settings.defaultCurrencyCode,
                                     language = settings.language,
                                     loadReminder = { id -> viewModel.loadReminder(id) },
@@ -465,11 +519,13 @@ fun PayPingAppScreen(
                                     },
                                     onDelete = { id ->
                                         viewModel.deleteReminder(id) {
-                                            navController.popBackStack()
+                                            navController.popBackStack(TopTab.Reminders.route, inclusive = false)
                                         }
                                     },
                                     onNavigateBack = { navController.popBackStack() },
                                     liquidGlassLevel = settings.liquidGlassLevel,
+                                    defaultNotifyHour = settings.defaultNotifyHour,
+                                    defaultNotifyMinute = settings.defaultNotifyMinute,
                                     customCategories = uiState.customCategories,
                                     recentCurrencyCodes = settings.recentCurrencies,
                                     onSaveCategory = { viewModel.saveCategory(it) }

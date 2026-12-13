@@ -20,7 +20,7 @@ class AppContainer(context: Context) {
     }
 
     val alarmScheduler: AndroidAlarmScheduler by lazy {
-        AndroidAlarmScheduler(appContext)
+        AndroidAlarmScheduler(appContext, settingsRepository)
     }
 
     val paymentRepository: PaymentRepository by lazy {

@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -64,7 +63,6 @@ fun SecurityScreen(
     onAppLockEnabledChange: (Boolean) -> Unit,
     onAppLockTimeoutChange: (AppLockTimeout) -> Unit,
     onHideNotificationAmountsChange: (Boolean) -> Unit,
-    onHideRecentsPreviewChange: (Boolean) -> Unit,
     onShowMessage: (String) -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -201,19 +199,6 @@ fun SecurityScreen(
                         subtitle = stringResource(R.string.security_hide_notif_amounts_desc),
                         checked = settings.hideNotificationAmounts,
                         onCheckedChange = onHideNotificationAmountsChange
-                    )
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-
-                    SecuritySwitchRow(
-                        icon = Icons.Rounded.VisibilityOff,
-                        title = stringResource(R.string.security_hide_recents_title),
-                        subtitle = stringResource(R.string.security_hide_recents_desc),
-                        checked = settings.hideRecentsPreview,
-                        onCheckedChange = onHideRecentsPreviewChange
                     )
                 }
             }

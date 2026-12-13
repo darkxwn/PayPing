@@ -32,6 +32,7 @@ import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.update.AppReleaseInfo
 import com.darkxwn.payping.domain.update.AppVersion
 import com.darkxwn.payping.domain.update.ReleaseSelector
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,9 +43,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
+import java.time.Duration
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 data class MainUiState(
     val today: LocalDate = LocalDate.now(),
@@ -114,6 +119,23 @@ class PayPingViewModel(
     private var hasAutoCheckedUpdates = false
     private var backgroundedAtElapsedMillis: Long? = null
     private var suppressNextBackgroundLock = false
+
+    init {
+        startMidnightTicker()
+    }
+
+    private fun startMidnightTicker() {
+        viewModelScope.launch {
+            while (isActive) {
+                val zone = ZoneId.systemDefault()
+                val now = ZonedDateTime.now(zone)
+                val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay(zone)
+                val millisUntilMidnight = Duration.between(now, nextMidnight).toMillis().coerceAtLeast(1_000L)
+                delay(millisUntilMidnight + 250L)
+                refreshToday()
+            }
+        }
+    }
 
     val uiState: StateFlow<MainUiState> = combine(
         todayFlow,
@@ -326,6 +348,40 @@ class PayPingViewModel(
         }
     }
 
+    fun setDefaultNotifyTime(hour: Int, minute: Int) {
+        viewModelScope.launch {
+            settingsRepository.setDefaultNotifyTime(hour, minute)
+        }
+    }
+
+    fun setEveningBeforeEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setEveningBeforeEnabled(enabled)
+            paymentRepository.rescheduleAllReminders()
+        }
+    }
+
+    fun setEveningBeforeTime(hour: Int, minute: Int) {
+        viewModelScope.launch {
+            settingsRepository.setEveningBeforeTime(hour, minute)
+            paymentRepository.rescheduleAllReminders()
+        }
+    }
+
+    fun setQuietHoursEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setQuietHoursEnabled(enabled)
+            paymentRepository.rescheduleAllReminders()
+        }
+    }
+
+    fun setQuietHoursRange(startHour: Int, startMinute: Int, endHour: Int, endMinute: Int) {
+        viewModelScope.launch {
+            settingsRepository.setQuietHoursRange(startHour, startMinute, endHour, endMinute)
+            paymentRepository.rescheduleAllReminders()
+        }
+    }
+
     fun setAppLockEnabled(enabled: Boolean) {
         if (enabled) {
             _isAppUnlocked.value = true
@@ -344,12 +400,6 @@ class PayPingViewModel(
     fun setHideNotificationAmounts(hidden: Boolean) {
         viewModelScope.launch {
             settingsRepository.setHideNotificationAmounts(hidden)
-        }
-    }
-
-    fun setHideRecentsPreview(hidden: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setHideRecentsPreview(hidden)
         }
     }
 

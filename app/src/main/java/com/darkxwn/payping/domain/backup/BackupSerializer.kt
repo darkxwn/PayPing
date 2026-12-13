@@ -60,8 +60,17 @@ data class BackupSettingsDto(
     val appLockEnabled: Boolean = false,
     val appLockTimeout: String? = null,
     val hideNotificationAmounts: Boolean = false,
-    val hideRecentsPreview: Boolean = false,
-    val includePreReleases: Boolean = false
+    val includePreReleases: Boolean = false,
+    val defaultNotifyHour: Int = ReminderConstants.DEFAULT_NOTIFY_HOUR,
+    val defaultNotifyMinute: Int = ReminderConstants.DEFAULT_NOTIFY_MINUTE,
+    val quietHoursEnabled: Boolean = false,
+    val quietHoursStartHour: Int = 22,
+    val quietHoursStartMinute: Int = 0,
+    val quietHoursEndHour: Int = 8,
+    val quietHoursEndMinute: Int = 0,
+    val eveningBeforeEnabled: Boolean = false,
+    val eveningBeforeHour: Int = 20,
+    val eveningBeforeMinute: Int = 0
 )
 
 @Serializable
@@ -171,8 +180,17 @@ object BackupSerializer {
                 appLockEnabled = settings.appLockEnabled,
                 appLockTimeout = settings.appLockTimeout.name,
                 hideNotificationAmounts = settings.hideNotificationAmounts,
-                hideRecentsPreview = settings.hideRecentsPreview,
-                includePreReleases = settings.includePreReleases
+                includePreReleases = settings.includePreReleases,
+                defaultNotifyHour = settings.defaultNotifyHour.coerceIn(0, 23),
+                defaultNotifyMinute = settings.defaultNotifyMinute.coerceIn(0, 59),
+                quietHoursEnabled = settings.quietHoursEnabled,
+                quietHoursStartHour = settings.quietHoursStartHour.coerceIn(0, 23),
+                quietHoursStartMinute = settings.quietHoursStartMinute.coerceIn(0, 59),
+                quietHoursEndHour = settings.quietHoursEndHour.coerceIn(0, 23),
+                quietHoursEndMinute = settings.quietHoursEndMinute.coerceIn(0, 59),
+                eveningBeforeEnabled = settings.eveningBeforeEnabled,
+                eveningBeforeHour = settings.eveningBeforeHour.coerceIn(0, 23),
+                eveningBeforeMinute = settings.eveningBeforeMinute.coerceIn(0, 59)
             ),
             categories = categories.filterNot { it.isBuiltIn }.map { category ->
                 BackupCategoryDto(
@@ -269,8 +287,17 @@ object BackupSerializer {
                 appLockEnabled = dto.appLockEnabled,
                 appLockTimeout = enumValueOrNull<AppLockTimeout>(dto.appLockTimeout) ?: AppLockTimeout.IMMEDIATE,
                 hideNotificationAmounts = dto.hideNotificationAmounts,
-                hideRecentsPreview = dto.hideRecentsPreview,
-                includePreReleases = dto.includePreReleases
+                includePreReleases = dto.includePreReleases,
+                defaultNotifyHour = dto.defaultNotifyHour.coerceIn(0, 23),
+                defaultNotifyMinute = dto.defaultNotifyMinute.coerceIn(0, 59),
+                quietHoursEnabled = dto.quietHoursEnabled,
+                quietHoursStartHour = dto.quietHoursStartHour.coerceIn(0, 23),
+                quietHoursStartMinute = dto.quietHoursStartMinute.coerceIn(0, 59),
+                quietHoursEndHour = dto.quietHoursEndHour.coerceIn(0, 23),
+                quietHoursEndMinute = dto.quietHoursEndMinute.coerceIn(0, 59),
+                eveningBeforeEnabled = dto.eveningBeforeEnabled,
+                eveningBeforeHour = dto.eveningBeforeHour.coerceIn(0, 23),
+                eveningBeforeMinute = dto.eveningBeforeMinute.coerceIn(0, 59)
             )
         }
 

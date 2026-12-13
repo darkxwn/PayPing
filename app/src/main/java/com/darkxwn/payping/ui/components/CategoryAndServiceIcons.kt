@@ -182,7 +182,8 @@ fun PaymentBadgeAvatar(
 ) {
     val bgColor = Color(badgeColorArgb)
     val contentColor = if (bgColor.luminance() > 0.55f) Color(0xFF111413) else Color.White
-    val preset = ServiceBadgeCatalog.findByKey(badgeIconKey)
+    val stdIconKey = ServiceBadgeCatalog.standardIconKeyOrNull(badgeIconKey)
+    val preset = if (stdIconKey == null) ServiceBadgeCatalog.findByKey(badgeIconKey) else null
 
     Box(
         modifier = modifier
@@ -191,7 +192,14 @@ fun PaymentBadgeAvatar(
             .background(bgColor),
         contentAlignment = Alignment.Center
     ) {
-        if (preset != null) {
+        if (stdIconKey != null) {
+            Icon(
+                imageVector = categoryIconFor(stdIconKey),
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(size * 0.54f)
+            )
+        } else if (preset != null) {
             val drawableRes = serviceDrawableResOrNull(preset.key)
             if (drawableRes != null) {
                 Icon(

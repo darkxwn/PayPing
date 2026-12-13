@@ -6,55 +6,69 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import com.darkxwn.payping.data.settings.SettingsRepository
 import com.darkxwn.payping.domain.logic.AlarmScheduler
 import com.darkxwn.payping.domain.logic.NotificationScheduleCalculator
+import com.darkxwn.payping.domain.logic.toNotificationTimingPolicy
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.ReminderConstants
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
 class AndroidAlarmScheduler(
-    private val context: Context
+    private val context: Context,
+    private val settingsRepository: SettingsRepository
 ) : AlarmScheduler {
 
     private val alarmManager: AlarmManager
         get() = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-    override fun scheduleReminder(reminder: PaymentReminder) {
+    override suspend fun scheduleReminder(reminder: PaymentReminder) {
         if (reminder.id <= 0L) return
+        val policy = settingsRepository.getCurrentSettings().toNotificationTimingPolicy()
         val triggers = NotificationScheduleCalculator.computeFutureTriggers(
             reminder = reminder,
             now = ZonedDateTime.now(),
-            zoneId = ZoneId.systemDefault()
+            zoneId = ZoneId.systemDefault(),
+            policy = policy
         )
         for (trigger in triggers) {
-            val pendingIntent = buildPendingIntent(
+            scheduleExactTrigger(
                 reminderId = trigger.reminderId,
                 daysBefore = trigger.daysBefore,
-                flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            ) ?: continue
+                triggerAtEpochMillis = trigger.triggerAtEpochMillis
+            )
+        }
+    }
 
-            if (canScheduleExactAlarms()) {
-                try {
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
-                        trigger.triggerAtEpochMillis,
-                        pendingIntent
-                    )
-                } catch (_: SecurityException) {
-                    alarmManager.setAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
-                        trigger.triggerAtEpochMillis,
-                        pendingIntent
-                    )
-                }
-            } else {
+    override fun scheduleExactTrigger(reminderId: Long, daysBefore: Int, triggerAtEpochMillis: Long) {
+        if (reminderId <= 0L) return
+        val pendingIntent = buildPendingIntent(
+            reminderId = reminderId,
+            daysBefore = daysBefore,
+            flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        ) ?: return
+
+        if (canScheduleExactAlarms()) {
+            try {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAtEpochMillis,
+                    pendingIntent
+                )
+            } catch (_: SecurityException) {
                 alarmManager.setAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
-                    trigger.triggerAtEpochMillis,
+                    triggerAtEpochMillis,
                     pendingIntent
                 )
             }
+        } else {
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtEpochMillis,
+                pendingIntent
+            )
         }
     }
 

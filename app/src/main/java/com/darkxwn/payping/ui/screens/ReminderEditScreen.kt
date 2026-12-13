@@ -18,19 +18,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -54,6 +63,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -71,24 +81,31 @@ import com.darkxwn.payping.domain.model.CurrencyOption
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentReminder
+import com.darkxwn.payping.domain.model.PaymentTemplateCatalog
 import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ReminderConstants
+import com.darkxwn.payping.domain.model.ServiceLinkUtils
+import com.darkxwn.payping.ui.components.AppPackagePickerSheet
 import com.darkxwn.payping.ui.components.CategoryBadgeAvatar
 import com.darkxwn.payping.ui.components.CategoryPickerSheet
 import com.darkxwn.payping.ui.components.CircularGlassIconButton
 import com.darkxwn.payping.ui.components.CurrencyPickerSheet
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
+import com.darkxwn.payping.ui.components.RecurrencePickerSheet
+import com.darkxwn.payping.ui.components.RemindDaysPickerSheet
 import com.darkxwn.payping.ui.components.ServiceBadgePickerSheet
 import com.darkxwn.payping.ui.components.formatLocalDate
 import com.darkxwn.payping.ui.components.paymentTypeLabel
 import com.darkxwn.payping.ui.components.recurrenceLabel
-import com.darkxwn.payping.ui.components.remindDayFullLabel
+import com.darkxwn.payping.ui.components.remindDayChipLabel
+import com.darkxwn.payping.ui.components.resolveInstalledAppLabel
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.Locale
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -101,40 +118,58 @@ fun ReminderEditScreen(
     onSave: (PaymentReminder) -> Unit,
     onDelete: (Long) -> Unit,
     onNavigateBack: () -> Unit,
+    templateId: String? = null,
     liquidGlassLevel: LiquidGlassLevel = LiquidGlassLevel.NONE,
+    defaultNotifyHour: Int = ReminderConstants.DEFAULT_NOTIFY_HOUR,
+    defaultNotifyMinute: Int = ReminderConstants.DEFAULT_NOTIFY_MINUTE,
     customCategories: List<PaymentCategory> = emptyList(),
     recentCurrencyCodes: List<String> = emptyList(),
     onSaveCategory: (PaymentCategory) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val isEditMode = reminderId > 0L
     val langTag = remember(language) {
         language.resolvedLocaleTag(resolveSystemLanguageTag())
     }
 
-    var loaded by rememberSaveable(reminderId) { mutableStateOf(!isEditMode) }
-    var reminderUid by rememberSaveable(reminderId) { mutableStateOf(UUID.randomUUID().toString()) }
-    var title by rememberSaveable(reminderId) { mutableStateOf("") }
-    var amountInput by rememberSaveable(reminderId) { mutableStateOf("") }
-    var currencyCode by rememberSaveable(reminderId) { mutableStateOf(defaultCurrencyCode) }
-    var paymentTypeName by rememberSaveable(reminderId) { mutableStateOf(PaymentType.MANUAL.name) }
-    var categoryUid by rememberSaveable(reminderId) { mutableStateOf(BuiltInCategory.OTHER.uid) }
-    var badgeIconKey by rememberSaveable(reminderId) { mutableStateOf<String?>(null) }
-    var badgeText by rememberSaveable(reminderId) { mutableStateOf<String?>(null) }
-    var badgeColorArgb by rememberSaveable(reminderId) { mutableLongStateOf(BuiltInCategory.OTHER.colorArgb) }
-    var hasCustomBadgeColor by rememberSaveable(reminderId) { mutableStateOf(false) }
-    var isArchived by rememberSaveable(reminderId) { mutableStateOf(false) }
-    var isVariableAmount by rememberSaveable(reminderId) { mutableStateOf(false) }
-    var serviceLink by rememberSaveable(reminderId) { mutableStateOf("") }
-    var dueDateEpochDay by rememberSaveable(reminderId) { mutableStateOf(LocalDate.now().toEpochDay()) }
-    var notifyHour by rememberSaveable(reminderId) { mutableIntStateOf(ReminderConstants.DEFAULT_NOTIFY_HOUR) }
-    var notifyMinute by rememberSaveable(reminderId) { mutableIntStateOf(ReminderConstants.DEFAULT_NOTIFY_MINUTE) }
-    var recurrenceName by rememberSaveable(reminderId) { mutableStateOf(RecurrenceType.MONTHLY.name) }
-    var selectedDaysCsv by rememberSaveable(reminderId) {
+    var loaded by rememberSaveable(reminderId, templateId) {
+        mutableStateOf(!isEditMode && templateId == null)
+    }
+    var reminderUid by rememberSaveable(reminderId, templateId) {
+        mutableStateOf(UUID.randomUUID().toString())
+    }
+    var title by rememberSaveable(reminderId, templateId) { mutableStateOf("") }
+    var amountInput by rememberSaveable(reminderId, templateId) { mutableStateOf("") }
+    var currencyCode by rememberSaveable(reminderId, templateId) { mutableStateOf(defaultCurrencyCode) }
+    var paymentTypeName by rememberSaveable(reminderId, templateId) { mutableStateOf(PaymentType.MANUAL.name) }
+    var categoryUid by rememberSaveable(reminderId, templateId) { mutableStateOf(BuiltInCategory.OTHER.uid) }
+    var badgeIconKey by rememberSaveable(reminderId, templateId) { mutableStateOf<String?>(null) }
+    var badgeText by rememberSaveable(reminderId, templateId) { mutableStateOf<String?>(null) }
+    var badgeColorArgb by rememberSaveable(reminderId, templateId) {
+        mutableLongStateOf(BuiltInCategory.OTHER.colorArgb)
+    }
+    var hasCustomBadgeColor by rememberSaveable(reminderId, templateId) { mutableStateOf(false) }
+    var isArchived by rememberSaveable(reminderId, templateId) { mutableStateOf(false) }
+    var isVariableAmount by rememberSaveable(reminderId, templateId) { mutableStateOf(false) }
+    var serviceLink by rememberSaveable(reminderId, templateId) { mutableStateOf("") }
+    var dueDateEpochDay by rememberSaveable(reminderId, templateId) {
+        mutableStateOf(LocalDate.now().toEpochDay())
+    }
+    var notifyHour by rememberSaveable(reminderId, templateId) {
+        mutableIntStateOf(defaultNotifyHour.coerceIn(0, 23))
+    }
+    var notifyMinute by rememberSaveable(reminderId, templateId) {
+        mutableIntStateOf(defaultNotifyMinute.coerceIn(0, 59))
+    }
+    var recurrenceName by rememberSaveable(reminderId, templateId) {
+        mutableStateOf(RecurrenceType.MONTHLY.name)
+    }
+    var selectedDaysCsv by rememberSaveable(reminderId, templateId) {
         mutableStateOf(ReminderConstants.DEFAULT_REMIND_DAYS.joinToString(","))
     }
-    var note by rememberSaveable(reminderId) { mutableStateOf("") }
-    var createdAtMillis by rememberSaveable(reminderId) { mutableStateOf(0L) }
+    var note by rememberSaveable(reminderId, templateId) { mutableStateOf("") }
+    var createdAtMillis by rememberSaveable(reminderId, templateId) { mutableStateOf(0L) }
 
     var showTitleError by remember { mutableStateOf(false) }
     var showAmountError by remember { mutableStateOf(false) }
@@ -144,32 +179,59 @@ fun ReminderEditScreen(
     var showCurrencyPicker by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showBadgePicker by remember { mutableStateOf(false) }
+    var showRecurrencePicker by remember { mutableStateOf(false) }
+    var showRemindDaysPicker by remember { mutableStateOf(false) }
+    var showAppPicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    LaunchedEffect(reminderId) {
-        if (isEditMode && !loaded) {
-            val existing = loadReminder(reminderId)
-            if (existing != null) {
-                reminderUid = existing.uid
-                title = existing.title
-                currencyCode = existing.currencyCode
-                amountInput = MoneyFormat.minorToEditableInput(existing.amountMinor, existing.currencyCode)
-                paymentTypeName = existing.paymentType.name
-                categoryUid = existing.categoryUid
-                badgeIconKey = existing.badgeIconKey
-                badgeText = existing.badgeText
-                badgeColorArgb = existing.badgeColorArgb
-                hasCustomBadgeColor = true
-                isArchived = existing.isArchived
-                isVariableAmount = existing.isVariableAmount
-                serviceLink = existing.serviceLink
-                dueDateEpochDay = existing.dueDate.toEpochDay()
-                notifyHour = existing.notifyHour
-                notifyMinute = existing.notifyMinute
-                recurrenceName = existing.recurrence.name
-                selectedDaysCsv = existing.remindDaysBefore.joinToString(",")
-                note = existing.note
-                createdAtMillis = existing.createdAtEpochMillis
+    LaunchedEffect(reminderId, templateId) {
+        if (!loaded) {
+            if (isEditMode) {
+                val existing = loadReminder(reminderId)
+                if (existing != null) {
+                    reminderUid = existing.uid
+                    title = existing.title
+                    currencyCode = existing.currencyCode
+                    amountInput = MoneyFormat.minorToEditableInput(existing.amountMinor, existing.currencyCode)
+                    paymentTypeName = existing.paymentType.name
+                    categoryUid = existing.categoryUid
+                    badgeIconKey = existing.badgeIconKey
+                    badgeText = existing.badgeText
+                    badgeColorArgb = existing.badgeColorArgb
+                    hasCustomBadgeColor = true
+                    isArchived = existing.isArchived
+                    isVariableAmount = existing.isVariableAmount
+                    serviceLink = existing.serviceLink
+                    dueDateEpochDay = existing.dueDate.toEpochDay()
+                    notifyHour = existing.notifyHour
+                    notifyMinute = existing.notifyMinute
+                    recurrenceName = existing.recurrence.name
+                    selectedDaysCsv = existing.remindDaysBefore.joinToString(",")
+                    note = existing.note
+                    createdAtMillis = existing.createdAtEpochMillis
+                }
+            } else if (!templateId.isNullOrBlank()) {
+                val tpl = PaymentTemplateCatalog.findById(context, templateId)
+                if (tpl != null) {
+                    title = tpl.localizedTitle(langTag)
+                    currencyCode = tpl.currencyCode.ifBlank { defaultCurrencyCode }
+                    amountInput = if (tpl.amountMinor > 0L) {
+                        MoneyFormat.minorToEditableInput(tpl.amountMinor, currencyCode)
+                    } else {
+                        ""
+                    }
+                    paymentTypeName = tpl.resolvedPaymentType().name
+                    categoryUid = tpl.categoryUid
+                    badgeIconKey = tpl.badgeIconKey
+                    badgeText = null
+                    badgeColorArgb = tpl.badgeColorArgb
+                    hasCustomBadgeColor = true
+                    isVariableAmount = tpl.isVariableAmount
+                    serviceLink = tpl.serviceLink
+                    recurrenceName = tpl.resolvedRecurrence().name
+                    val days = tpl.remindDaysBefore.ifEmpty { ReminderConstants.DEFAULT_REMIND_DAYS }
+                    selectedDaysCsv = days.joinToString(",")
+                }
             }
             loaded = true
         }
@@ -223,7 +285,7 @@ fun ReminderEditScreen(
                     badgeColorArgb = badgeColorArgb,
                     isArchived = isArchived,
                     isVariableAmount = isVariableAmount,
-                    serviceLink = serviceLink,
+                    serviceLink = serviceLink.trim(),
                     anchorDayOfMonth = dueDate.dayOfMonth,
                     createdAtEpochMillis = createdAtMillis
                 )
@@ -264,8 +326,10 @@ fun ReminderEditScreen(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            EditorSectionHeader(text = stringResource(R.string.editor_section_main))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -317,6 +381,7 @@ fun ReminderEditScreen(
                         { Text(stringResource(R.string.error_title_required)) }
                     } else null,
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
                         imeAction = ImeAction.Next
@@ -372,6 +437,7 @@ fun ReminderEditScreen(
                     { Text(stringResource(R.string.error_amount_invalid)) }
                 } else null,
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Decimal,
                     imeAction = ImeAction.Next
@@ -387,6 +453,7 @@ fun ReminderEditScreen(
                         showAmountError = false
                     }
                 },
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -423,200 +490,435 @@ fun ReminderEditScreen(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.field_payment_type_label),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                val typeOptions = PaymentType.STAGE_1_SELECTABLE
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    typeOptions.forEachIndexed { index, option ->
-                        SegmentedButton(
-                            selected = paymentType == option,
-                            onClick = { paymentTypeName = option.name },
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = typeOptions.size
-                            ),
-                            icon = {}
-                        ) {
-                            Text(
-                                text = paymentTypeLabel(option),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                    }
-                }
-            }
-
-            OutlinedCard(
-                onClick = { showCategoryPicker = true },
+            // Card 1: Classification
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    CategoryBadgeAvatar(
-                        iconKey = resolvedCategory.iconKey,
-                        colorArgb = resolvedCategory.colorArgb,
-                        size = 38.dp
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.field_category_label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = resolvedCategory.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedCard(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = stringResource(R.string.field_due_date_label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Event,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = formatLocalDate(dueDate, language),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-
-                OutlinedCard(
-                    onClick = { showTimePicker = true },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = stringResource(R.string.field_notify_time_label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Schedule,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = MoneyFormat.formatTime(notifyHour, notifyMinute),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.field_recurrence_label),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    RecurrenceType.entries.forEach { option ->
-                        FilterChip(
-                            selected = recurrence == option,
-                            onClick = { recurrenceName = option.name },
-                            label = { Text(recurrenceLabel(option)) }
-                        )
-                    }
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.field_remind_before_label),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    ReminderConstants.SUPPORTED_REMIND_DAYS.forEach { days ->
-                        val isSelected = days in selectedDays
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = {
-                                val updatedDays = if (isSelected) {
-                                    selectedDays - days
-                                } else {
-                                    (selectedDays + days).sorted()
-                                }
-                                selectedDaysCsv = updatedDays.joinToString(",")
-                                if (showDaysError && updatedDays.isNotEmpty()) {
-                                    showDaysError = false
-                                }
-                            },
-                            label = { Text(remindDayFullLabel(days)) }
-                        )
-                    }
-                }
-                if (showDaysError) {
                     Text(
-                        text = stringResource(R.string.error_remind_days_required),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        text = stringResource(R.string.editor_card_classification),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
                     )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = stringResource(R.string.field_payment_type_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            PaymentType.STAGE_1_SELECTABLE.forEachIndexed { index, option ->
+                                SegmentedButton(
+                                    selected = paymentType == option,
+                                    onClick = { paymentTypeName = option.name },
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = PaymentType.STAGE_1_SELECTABLE.size
+                                    ),
+                                    icon = {}
+                                ) {
+                                    Text(
+                                        text = paymentTypeLabel(option),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { showCategoryPicker = true }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CategoryBadgeAvatar(
+                            iconKey = resolvedCategory.iconKey,
+                            colorArgb = resolvedCategory.colorArgb,
+                            size = 34.dp
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.field_category_label),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = resolvedCategory.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
-            OutlinedTextField(
-                value = note,
-                onValueChange = { note = it },
-                label = { Text(stringResource(R.string.field_note_label)) },
-                placeholder = { Text(stringResource(R.string.field_note_placeholder)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    imeAction = ImeAction.Done
+            // Card 2: Schedule
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 ),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth()
-            )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.editor_card_schedule),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            onClick = { showDatePicker = true },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.weight(1.35f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Event,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.field_due_date_label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = formatLocalDate(dueDate, language),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            onClick = { showTimePicker = true },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.weight(0.85f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Schedule,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.field_notify_time_label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "%02d:%02d".format(Locale.US, notifyHour, notifyMinute),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { showRecurrencePicker = true }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Repeat,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(R.string.field_recurrence_label),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(100.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = recurrenceLabel(recurrence),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { showRemindDaysPicker = true }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsNone,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.field_remind_before_label),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            if (selectedDays.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.remind_none_label),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (showDaysError) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            } else {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    selectedDays.forEach { days ->
+                                        Surface(
+                                            shape = RoundedCornerShape(100.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                        ) {
+                                            Text(
+                                                text = remindDayChipLabel(days),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.padding(
+                                                    horizontal = 9.dp,
+                                                    vertical = 3.dp
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (showDaysError) {
+                                Text(
+                                    text = stringResource(R.string.error_remind_days_required),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(2.dp))
+            EditorSectionHeader(text = stringResource(R.string.editor_section_extra))
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    val linkedPackage = ServiceLinkUtils.extractPackageName(serviceLink)
+                    if (linkedPackage != null) {
+                        val appLabel = remember(linkedPackage) {
+                            resolveInstalledAppLabel(context, linkedPackage) ?: linkedPackage
+                        }
+                        Surface(
+                            onClick = { showAppPicker = true },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Apps,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.linked_app_badge, appLabel),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = linkedPackage,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                IconButton(onClick = { serviceLink = "" }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = stringResource(R.string.action_clear_link)
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = serviceLink,
+                            onValueChange = { serviceLink = it },
+                            label = { Text(stringResource(R.string.field_service_link_label)) },
+                            placeholder = { Text(stringResource(R.string.field_service_link_placeholder)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Link,
+                                    contentDescription = null
+                                )
+                            },
+                            trailingIcon = if (serviceLink.isNotEmpty()) {
+                                {
+                                    IconButton(onClick = { serviceLink = "" }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = stringResource(R.string.action_clear_link)
+                                        )
+                                    }
+                                }
+                            } else null,
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Uri,
+                                imeAction = ImeAction.Next
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        OutlinedButton(
+                            onClick = { showAppPicker = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Apps,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(text = stringResource(R.string.action_choose_app))
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = note,
+                        onValueChange = { note = it },
+                        label = { Text(stringResource(R.string.field_note_label)) },
+                        placeholder = { Text(stringResource(R.string.field_note_placeholder)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Done
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
         }
     }
 
@@ -756,4 +1058,45 @@ fun ReminderEditScreen(
             onDismiss = { showBadgePicker = false }
         )
     }
+
+    if (showRecurrencePicker) {
+        RecurrencePickerSheet(
+            selectedRecurrence = recurrence,
+            onSelect = { chosen -> recurrenceName = chosen.name },
+            onDismiss = { showRecurrencePicker = false }
+        )
+    }
+
+    if (showRemindDaysPicker) {
+        RemindDaysPickerSheet(
+            selectedDays = selectedDays.toSet(),
+            onConfirm = { newSet ->
+                selectedDaysCsv = newSet.sorted().joinToString(",")
+                if (newSet.isNotEmpty() && showDaysError) {
+                    showDaysError = false
+                }
+            },
+            onDismiss = { showRemindDaysPicker = false }
+        )
+    }
+
+    if (showAppPicker) {
+        AppPackagePickerSheet(
+            onSelectApp = { pkg ->
+                serviceLink = ServiceLinkUtils.encodeAppLink(pkg)
+            },
+            onDismiss = { showAppPicker = false }
+        )
+    }
+}
+
+@Composable
+private fun EditorSectionHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 4.dp)
+    )
 }

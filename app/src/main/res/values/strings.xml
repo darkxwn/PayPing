@@ -248,6 +248,17 @@
     <string name="notification_done_due_day_hint">The «Done» button is shown only in the notification on the due date.</string>
     <string name="notification_done_always_hint">The «Done» button appears in every notification, including early reminders.</string>
     <string name="notification_done_never_hint">Notifications appear without action buttons — mark payments as paid in the app.</string>
+    <string name="notification_timing_section">Schedule</string>
+    <string name="notification_default_time_title">Default notification time</string>
+    <string name="notification_default_time_desc">Used when creating new payments</string>
+    <string name="notification_evening_before_title">Evening before</string>
+    <string name="notification_evening_before_desc">Shifts 1-day advance reminders to the selected evening time</string>
+    <string name="notification_evening_time_label">Evening time</string>
+    <string name="notification_quiet_hours_section">Quiet hours</string>
+    <string name="notification_quiet_hours_title">Do not disturb during quiet hours</string>
+    <string name="notification_quiet_hours_desc">Reminders in this window are postponed until it ends</string>
+    <string name="notification_quiet_from">From</string>
+    <string name="notification_quiet_to">Until</string>
 
     <string name="settings_security">Security</string>
     <string name="security_section_lock">App lock</string>
@@ -262,12 +273,50 @@
     <string name="security_section_privacy">Privacy</string>
     <string name="security_hide_notif_amounts_title">Hide amounts in notifications</string>
     <string name="security_hide_notif_amounts_desc">Show reminders without payment amounts</string>
-    <string name="security_hide_recents_title">Hide content in Recents</string>
-    <string name="security_hide_recents_desc">Blur app preview in the recent apps switcher</string>
     <string name="security_prompt_title">Unlock PayPing</string>
     <string name="security_prompt_subtitle">Confirm with PIN, pattern, password, or fingerprint</string>
     <string name="security_prompt_enable_subtitle">Confirm identity to enable app lock</string>
     <string name="security_lock_screen_title">PayPing is locked</string>
     <string name="security_lock_screen_subtitle">Verify with system PIN, pattern, or fingerprint to continue</string>
     <string name="security_action_unlock">Unlock</string>
+
+    <string name="badge_mode_text_short">Text</string>
+    <string name="badge_mode_icon_short">Icon</string>
+    <string name="badge_mode_service_short">Service</string>
+
+    <string name="create_payment_title">New payment</string>
+    <string name="create_manual_title">Manual</string>
+    <string name="create_manual_desc">Fill in all payment fields yourself</string>
+    <string name="create_from_template_title">From template</string>
+    <string name="create_from_template_desc">Popular subscriptions and regular bills</string>
+    <string name="template_picker_title">Choose template</string>
+    <string name="template_search_placeholder">Search templates…</string>
+    <string name="template_empty">No matching templates</string>
+
+    <string name="editor_section_main">Main</string>
+    <string name="editor_section_extra">Additional</string>
+    <string name="editor_card_classification">Classification</string>
+    <string name="editor_card_schedule">Schedule</string>
+    <string name="remind_picker_title">Remind in advance</string>
+    <string name="remind_none_label">None</string>
+
+    <string name="field_service_link_label">Link or app (optional)</string>
+    <string name="field_service_link_placeholder">https://… or choose an app</string>
+    <string name="action_choose_app">Bind app</string>
+    <string name="action_clear_link">Clear</string>
+    <string name="app_picker_title">Bind app</string>
+    <string name="app_picker_search">Search installed apps…</string>
+    <string name="app_picker_empty">No apps found</string>
+    <string name="linked_app_badge">App: %1$s</string>
+
+    <string name="detail_screen_title">Payment</string>
+    <string name="action_edit_payment">Edit</string>
+    <string name="detail_next_payment">Next payment</string>
+    <string name="detail_note_label">Note</string>
+    <string name="detail_link_open">Open link</string>
+    <string name="detail_app_open">Open app</string>
+    <string name="detail_app_open_named">Open %1$s</string>
+    <string name="detail_open_failed">Could not open link or app</string>
+    <string name="detail_reminders_none">No advance reminders</string>
+    <string name="detail_not_found">Payment not found</string>
 </resources>

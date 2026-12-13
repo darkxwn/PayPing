@@ -3,6 +3,8 @@ package com.darkxwn.payping.domain.logic
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.RecurrenceType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
@@ -110,5 +112,58 @@ class ReminderPlannerTest {
         // daysBefore=0 -> Nov 26 10:00 (future)
         assertEquals(1, triggers.size)
         assertEquals(0, triggers.first().daysBefore)
+    }
+
+    @Test
+    fun computeFutureTriggers_appliesEveningBeforeAndQuietHours() {
+        val zone = ZoneId.of("Europe/Moscow")
+        val now = ZonedDateTime.of(2026, 11, 24, 9, 0, 0, 0, zone)
+        val item = reminder(
+            id = 7,
+            title = "Rent",
+            amountMinor = 30000_00,
+            currency = "RUB",
+            dueDate = LocalDate.of(2026, 11, 26),
+            hour = 7,
+            minute = 0
+        ).copy(remindDaysBefore = listOf(0, 1))
+
+        val policy = NotificationTimingPolicy(
+            quietHoursEnabled = true,
+            quietHoursStartHour = 22,
+            quietHoursStartMinute = 0,
+            quietHoursEndHour = 8,
+            quietHoursEndMinute = 30,
+            eveningBeforeEnabled = true,
+            eveningBeforeHour = 20,
+            eveningBeforeMinute = 15
+        )
+
+        val triggers = NotificationScheduleCalculator.computeFutureTriggers(item, now, zone, policy)
+        assertEquals(2, triggers.size)
+
+        // daysBefore = 0 (Nov 26 07:00) falls inside 22:00..08:30 quiet hours -> deferred to Nov 26 08:30
+        assertEquals(
+            ZonedDateTime.of(2026, 11, 26, 8, 30, 0, 0, zone).toInstant().toEpochMilli(),
+            triggers[0].triggerAtEpochMillis
+        )
+        // daysBefore = 1 shifts to Nov 25 20:15 (outside quiet hours)
+        assertEquals(
+            ZonedDateTime.of(2026, 11, 25, 20, 15, 0, 0, zone).toInstant().toEpochMilli(),
+            triggers[1].triggerAtEpochMillis
+        )
+
+        assertTrue(
+            NotificationScheduleCalculator.isWithinQuietHours(
+                ZonedDateTime.of(2026, 11, 25, 23, 0, 0, 0, zone),
+                policy
+            )
+        )
+        assertFalse(
+            NotificationScheduleCalculator.isWithinQuietHours(
+                ZonedDateTime.of(2026, 11, 26, 8, 30, 0, 0, zone),
+                policy
+            )
+        )
     }
 }

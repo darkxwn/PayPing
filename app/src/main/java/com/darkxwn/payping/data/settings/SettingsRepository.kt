@@ -22,6 +22,7 @@ import com.darkxwn.payping.domain.model.FontScaleRange
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.NotificationDoneActionMode
 import com.darkxwn.payping.domain.model.PaletteStyle
+import com.darkxwn.payping.domain.model.ReminderConstants
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -49,8 +50,17 @@ class SettingsRepository(private val context: Context) {
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
         val APP_LOCK_TIMEOUT = stringPreferencesKey("app_lock_timeout")
         val HIDE_NOTIFICATION_AMOUNTS = booleanPreferencesKey("hide_notification_amounts")
-        val HIDE_RECENTS_PREVIEW = booleanPreferencesKey("hide_recents_preview")
         val INCLUDE_PRE_RELEASES = booleanPreferencesKey("include_pre_releases")
+        val DEFAULT_NOTIFY_HOUR = intPreferencesKey("default_notify_hour")
+        val DEFAULT_NOTIFY_MINUTE = intPreferencesKey("default_notify_minute")
+        val QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
+        val QUIET_HOURS_START_HOUR = intPreferencesKey("quiet_hours_start_hour")
+        val QUIET_HOURS_START_MINUTE = intPreferencesKey("quiet_hours_start_minute")
+        val QUIET_HOURS_END_HOUR = intPreferencesKey("quiet_hours_end_hour")
+        val QUIET_HOURS_END_MINUTE = intPreferencesKey("quiet_hours_end_minute")
+        val EVENING_BEFORE_ENABLED = booleanPreferencesKey("evening_before_enabled")
+        val EVENING_BEFORE_HOUR = intPreferencesKey("evening_before_hour")
+        val EVENING_BEFORE_MINUTE = intPreferencesKey("evening_before_minute")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -76,8 +86,17 @@ class SettingsRepository(private val context: Context) {
         val appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false
         val appLockTimeout = enumOrDefault(prefs[Keys.APP_LOCK_TIMEOUT], AppLockTimeout.IMMEDIATE)
         val hideNotificationAmounts = prefs[Keys.HIDE_NOTIFICATION_AMOUNTS] ?: false
-        val hideRecentsPreview = prefs[Keys.HIDE_RECENTS_PREVIEW] ?: false
         val includePreReleases = prefs[Keys.INCLUDE_PRE_RELEASES] ?: false
+        val defaultNotifyHour = (prefs[Keys.DEFAULT_NOTIFY_HOUR] ?: ReminderConstants.DEFAULT_NOTIFY_HOUR).coerceIn(0, 23)
+        val defaultNotifyMinute = (prefs[Keys.DEFAULT_NOTIFY_MINUTE] ?: ReminderConstants.DEFAULT_NOTIFY_MINUTE).coerceIn(0, 59)
+        val quietHoursEnabled = prefs[Keys.QUIET_HOURS_ENABLED] ?: false
+        val quietHoursStartHour = (prefs[Keys.QUIET_HOURS_START_HOUR] ?: 22).coerceIn(0, 23)
+        val quietHoursStartMinute = (prefs[Keys.QUIET_HOURS_START_MINUTE] ?: 0).coerceIn(0, 59)
+        val quietHoursEndHour = (prefs[Keys.QUIET_HOURS_END_HOUR] ?: 8).coerceIn(0, 23)
+        val quietHoursEndMinute = (prefs[Keys.QUIET_HOURS_END_MINUTE] ?: 0).coerceIn(0, 59)
+        val eveningBeforeEnabled = prefs[Keys.EVENING_BEFORE_ENABLED] ?: false
+        val eveningBeforeHour = (prefs[Keys.EVENING_BEFORE_HOUR] ?: 20).coerceIn(0, 23)
+        val eveningBeforeMinute = (prefs[Keys.EVENING_BEFORE_MINUTE] ?: 0).coerceIn(0, 59)
 
         AppSettings(
             language = language,
@@ -98,8 +117,17 @@ class SettingsRepository(private val context: Context) {
             appLockEnabled = appLockEnabled,
             appLockTimeout = appLockTimeout,
             hideNotificationAmounts = hideNotificationAmounts,
-            hideRecentsPreview = hideRecentsPreview,
-            includePreReleases = includePreReleases
+            includePreReleases = includePreReleases,
+            defaultNotifyHour = defaultNotifyHour,
+            defaultNotifyMinute = defaultNotifyMinute,
+            quietHoursEnabled = quietHoursEnabled,
+            quietHoursStartHour = quietHoursStartHour,
+            quietHoursStartMinute = quietHoursStartMinute,
+            quietHoursEndHour = quietHoursEndHour,
+            quietHoursEndMinute = quietHoursEndMinute,
+            eveningBeforeEnabled = eveningBeforeEnabled,
+            eveningBeforeHour = eveningBeforeHour,
+            eveningBeforeMinute = eveningBeforeMinute
         )
     }
 
@@ -228,15 +256,49 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    suspend fun setHideRecentsPreview(hidden: Boolean) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[Keys.HIDE_RECENTS_PREVIEW] = hidden
-        }
-    }
-
     suspend fun setIncludePreReleases(include: Boolean) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.INCLUDE_PRE_RELEASES] = include
+        }
+    }
+
+    suspend fun setDefaultNotifyTime(hour: Int, minute: Int) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.DEFAULT_NOTIFY_HOUR] = hour.coerceIn(0, 23)
+            prefs[Keys.DEFAULT_NOTIFY_MINUTE] = minute.coerceIn(0, 59)
+        }
+    }
+
+    suspend fun setQuietHoursEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.QUIET_HOURS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setQuietHoursRange(
+        startHour: Int,
+        startMinute: Int,
+        endHour: Int,
+        endMinute: Int
+    ) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.QUIET_HOURS_START_HOUR] = startHour.coerceIn(0, 23)
+            prefs[Keys.QUIET_HOURS_START_MINUTE] = startMinute.coerceIn(0, 59)
+            prefs[Keys.QUIET_HOURS_END_HOUR] = endHour.coerceIn(0, 23)
+            prefs[Keys.QUIET_HOURS_END_MINUTE] = endMinute.coerceIn(0, 59)
+        }
+    }
+
+    suspend fun setEveningBeforeEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.EVENING_BEFORE_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setEveningBeforeTime(hour: Int, minute: Int) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.EVENING_BEFORE_HOUR] = hour.coerceIn(0, 23)
+            prefs[Keys.EVENING_BEFORE_MINUTE] = minute.coerceIn(0, 59)
         }
     }
 
@@ -277,8 +339,17 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.APP_LOCK_ENABLED] = imported.appLockEnabled
             prefs[Keys.APP_LOCK_TIMEOUT] = imported.appLockTimeout.name
             prefs[Keys.HIDE_NOTIFICATION_AMOUNTS] = imported.hideNotificationAmounts
-            prefs[Keys.HIDE_RECENTS_PREVIEW] = imported.hideRecentsPreview
             prefs[Keys.INCLUDE_PRE_RELEASES] = imported.includePreReleases
+            prefs[Keys.DEFAULT_NOTIFY_HOUR] = imported.defaultNotifyHour.coerceIn(0, 23)
+            prefs[Keys.DEFAULT_NOTIFY_MINUTE] = imported.defaultNotifyMinute.coerceIn(0, 59)
+            prefs[Keys.QUIET_HOURS_ENABLED] = imported.quietHoursEnabled
+            prefs[Keys.QUIET_HOURS_START_HOUR] = imported.quietHoursStartHour.coerceIn(0, 23)
+            prefs[Keys.QUIET_HOURS_START_MINUTE] = imported.quietHoursStartMinute.coerceIn(0, 59)
+            prefs[Keys.QUIET_HOURS_END_HOUR] = imported.quietHoursEndHour.coerceIn(0, 23)
+            prefs[Keys.QUIET_HOURS_END_MINUTE] = imported.quietHoursEndMinute.coerceIn(0, 59)
+            prefs[Keys.EVENING_BEFORE_ENABLED] = imported.eveningBeforeEnabled
+            prefs[Keys.EVENING_BEFORE_HOUR] = imported.eveningBeforeHour.coerceIn(0, 23)
+            prefs[Keys.EVENING_BEFORE_MINUTE] = imported.eveningBeforeMinute.coerceIn(0, 59)
         }
     }
 
