@@ -375,6 +375,7 @@ class PayPingViewModel(
             _updateState.update {
                 it.copy(
                     isChecking = true,
+                    hasCompletedCheck = if (manual) false else it.hasCompletedCheck,
                     checkError = null
                 )
             }

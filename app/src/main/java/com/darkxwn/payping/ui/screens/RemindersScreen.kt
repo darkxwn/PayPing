@@ -110,7 +110,7 @@ fun RemindersScreen(
 
     LaunchedEffect(confirmingDoneId) {
         if (confirmingDoneId != null) {
-            delay(3_500L)
+            delay(2_500L)
             confirmingDoneId = null
         }
     }

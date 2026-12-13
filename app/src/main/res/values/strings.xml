@@ -154,7 +154,7 @@
     <string name="about_check_updates">Check for updates</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_include_prereleases">Include test releases (-pre)</string>
-    <string name="update_up_to_date">You are on the latest version (v%1$s)</string>
+    <string name="update_up_to_date">No updates found (up to date: v%1$s)</string>
     <string name="update_check_failed">Could not check for updates</string>
     <string name="update_available_title">Update available: %1$s</string>
     <string name="update_banner_title">Update available: %1$s</string>
@@ -263,7 +263,7 @@
     <string name="security_hide_notif_amounts_title">Hide amounts in notifications</string>
     <string name="security_hide_notif_amounts_desc">Show reminders without payment amounts</string>
     <string name="security_hide_recents_title">Hide content in Recents</string>
-    <string name="security_hide_recents_desc">Hide app preview in task switcher and block screenshots</string>
+    <string name="security_hide_recents_desc">Blur app preview in the recent apps switcher</string>
     <string name="security_prompt_title">Unlock PayPing</string>
     <string name="security_prompt_subtitle">Confirm with PIN, pattern, password, or fingerprint</string>
     <string name="security_prompt_enable_subtitle">Confirm identity to enable app lock</string>

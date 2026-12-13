@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,17 +47,21 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.backup.ImportMode
 import com.darkxwn.payping.domain.model.AppLanguage
@@ -347,11 +352,24 @@ fun SettingsScreen(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             ) {
+                val density = LocalDensity.current
+                var maxBackupRowHeightPx by remember(settings.language) { mutableIntStateOf(0) }
+                val sharedBackupRowHeight = max(
+                    72.dp,
+                    with(density) { maxBackupRowHeightPx.toDp() }
+                )
+
                 Column(modifier = Modifier.fillMaxWidth()) {
                     BackupSettingRow(
                         icon = Icons.Rounded.Upload,
                         title = stringResource(R.string.settings_export_json),
                         subtitle = stringResource(R.string.settings_export_desc),
+                        minHeight = sharedBackupRowHeight,
+                        onMeasuredHeightPx = { height ->
+                            if (height > maxBackupRowHeightPx) {
+                                maxBackupRowHeightPx = height
+                            }
+                        },
                         onClick = onExportClick
                     )
 
@@ -364,6 +382,12 @@ fun SettingsScreen(
                         icon = Icons.Rounded.Download,
                         title = stringResource(R.string.settings_import_json),
                         subtitle = stringResource(R.string.settings_import_desc),
+                        minHeight = sharedBackupRowHeight,
+                        onMeasuredHeightPx = { height ->
+                            if (height > maxBackupRowHeightPx) {
+                                maxBackupRowHeightPx = height
+                            }
+                        },
                         onClick = onImportClick
                     )
                 }
@@ -472,11 +496,15 @@ private fun BackupSettingRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
+    minHeight: Dp,
+    onMeasuredHeightPx: (Int) -> Unit,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = minHeight)
+            .onSizeChanged { size -> onMeasuredHeightPx(size.height) }
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -496,7 +524,8 @@ private fun BackupSettingRow(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                minLines = 2
             )
         }
     }

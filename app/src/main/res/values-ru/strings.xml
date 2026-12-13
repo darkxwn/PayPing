@@ -154,7 +154,7 @@
     <string name="about_check_updates">Проверить обновление</string>
     <string name="update_checking">Проверка обновлений…</string>
     <string name="update_include_prereleases">Тестовые сборки (-pre)</string>
-    <string name="update_up_to_date">Установлена актуальная версия (v%1$s)</string>
+    <string name="update_up_to_date">Обновление не найдено (актуальная версия v%1$s)</string>
     <string name="update_check_failed">Не удалось проверить обновления</string>
     <string name="update_available_title">Доступно обновление: %1$s</string>
     <string name="update_banner_title">Доступно обновление %1$s</string>
@@ -263,7 +263,7 @@
     <string name="security_hide_notif_amounts_title">Скрывать суммы в уведомлениях</string>
     <string name="security_hide_notif_amounts_desc">Показывать напоминания без суммы платежа</string>
     <string name="security_hide_recents_title">Скрывать содержимое в недавних</string>
-    <string name="security_hide_recents_desc">Скрывать превью в списке запущенных приложений и на скриншотах</string>
+    <string name="security_hide_recents_desc">Размывать экран приложения в списке недавних</string>
     <string name="security_prompt_title">Разблокировать PayPing</string>
     <string name="security_prompt_subtitle">Подтвердите вход через PIN, ключ или отпечаток</string>
     <string name="security_prompt_enable_subtitle">Подтвердите личность для включения блокировки</string>
