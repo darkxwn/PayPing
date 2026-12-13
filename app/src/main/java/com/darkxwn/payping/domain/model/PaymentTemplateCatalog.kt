@@ -3,6 +3,7 @@ package com.darkxwn.payping.domain.model
 import android.content.Context
 import com.darkxwn.payping.R
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 @Serializable
@@ -51,7 +52,7 @@ object PaymentTemplateCatalog {
     }
 
     fun parseJson(rawJson: String): List<PaymentTemplate> =
-        json.decodeFromString<List<PaymentTemplate>>(rawJson)
+        json.decodeFromString(ListSerializer(PaymentTemplate.serializer()), rawJson)
 
     fun loadFromResources(context: Context): List<PaymentTemplate> = runCatching {
         context.resources.openRawResource(R.raw.payment_templates)

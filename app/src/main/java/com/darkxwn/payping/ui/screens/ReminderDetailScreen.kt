@@ -618,8 +618,8 @@ private fun DetailVariableAmountDialog(
     onDismiss: () -> Unit,
     onConfirm: (Long) -> Unit
 ) {
-    val currency = remember(reminder.currencyCode) {
-        CurrencyOption.findOrFallback(reminder.currencyCode)
+    val currencySymbol = remember(reminder.currencyCode) {
+        CurrencyOption.symbolFor(reminder.currencyCode)
     }
     var amountInput by remember(reminder.id) {
         mutableStateOf(
@@ -650,7 +650,7 @@ private fun DetailVariableAmountDialog(
                     },
                     label = { Text(stringResource(R.string.field_amount_label)) },
                     placeholder = { Text(stringResource(R.string.field_amount_placeholder)) },
-                    suffix = { Text(currency.symbol) },
+                    suffix = { Text(currencySymbol) },
                     isError = hasError,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
