@@ -91,6 +91,16 @@ interface PaymentHistoryDao {
         categoryUid: String
     )
 
+    @Query(
+        "UPDATE payment_history SET amountMinor = :amountMinor, paidAtEpochMillis = :paidAtEpochMillis " +
+            "WHERE id = :id"
+    )
+    suspend fun updatePaymentDetails(
+        id: Long,
+        amountMinor: Long,
+        paidAtEpochMillis: Long
+    )
+
     @Query("DELETE FROM payment_history WHERE id = :id")
     suspend fun deleteById(id: Long)
 

@@ -51,7 +51,7 @@
     <string name="field_notify_time_label">Время уведомления</string>
     <string name="field_recurrence_label">Повторяемость</string>
     <string name="field_remind_before_label">Напомнить заранее</string>
-    <string name="field_note_label">Заметка (необязательно)</string>
+    <string name="field_note_label">Заметка</string>
     <string name="field_note_placeholder">Название карты или счёта</string>
     <string name="action_save">Сохранить</string>
     <string name="action_cancel">Отмена</string>
@@ -295,14 +295,16 @@
 
     <string name="editor_section_main">Основные</string>
     <string name="editor_section_extra">Дополнительно</string>
+    <string name="editor_section_extra_desc">Необязательные поля: ссылка, привязка к приложению и заметка</string>
     <string name="editor_card_classification">Классификация</string>
     <string name="editor_card_schedule">Расписание</string>
     <string name="remind_picker_title">Напомнить заранее</string>
     <string name="remind_none_label">Не выбрано</string>
 
-    <string name="field_service_link_label">Ссылка или приложение (необязательно)</string>
+    <string name="field_service_link_label">Ссылка или приложение</string>
     <string name="field_service_link_placeholder">https://… или выберите приложение</string>
     <string name="action_choose_app">Выбрать приложение</string>
+    <string name="action_bind_app_short">Приложение</string>
     <string name="action_clear_link">Очистить</string>
     <string name="app_picker_title">Привязка приложения</string>
     <string name="app_picker_search">Поиск установленного приложения…</string>
@@ -319,4 +321,13 @@
     <string name="detail_open_failed">Не удалось открыть ссылку или приложение</string>
     <string name="detail_reminders_none">Без ранних напоминаний</string>
     <string name="detail_not_found">Списание не найдено</string>
+    <string name="detail_confirm_done_prompt">Нажмите ещё раз для подтверждения</string>
+
+    <string name="history_edit_title">Редактировать запись</string>
+    <string name="history_actual_date_label">Дата оплаты</string>
+    <string name="history_actual_time_label">Время оплаты</string>
+    <string name="history_edit_future_error">Дата и время оплаты не могут быть в будущем</string>
+    <string name="history_edit_schedule_hint">Обновит только запись в истории и не повлияет на график будущих списаний.</string>
+    <string name="history_edit_confirm_title">Подтвердить изменения?</string>
+    <string name="history_edit_confirm_body">Обновить «%1$s»?\nСумма: %2$s → %3$s\nОплата: %4$s → %5$s</string>
 </resources>

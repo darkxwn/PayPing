@@ -3,6 +3,8 @@ package com.darkxwn.payping.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -75,6 +78,7 @@ import com.darkxwn.payping.ui.components.recurrenceLabel
 import com.darkxwn.payping.ui.components.remindDayChipLabel
 import com.darkxwn.payping.ui.components.resolveInstalledAppLabel
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.util.Locale
 
@@ -96,6 +100,14 @@ fun ReminderDetailScreen(
     var loadedFallback by remember(reminderId) { mutableStateOf<PaymentReminder?>(null) }
     var isLoading by remember(reminderId) { mutableStateOf(liveReminder == null) }
     var showVariableDoneDialog by remember { mutableStateOf(false) }
+    var isConfirmingDone by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isConfirmingDone) {
+        if (isConfirmingDone) {
+            delay(2_500L)
+            isConfirmingDone = false
+        }
+    }
 
     LaunchedEffect(reminderId, liveReminder) {
         if (liveReminder == null) {
@@ -129,14 +141,44 @@ fun ReminderDetailScreen(
         },
         bottomBar = {
             if (reminder != null) {
+                val doneContainerColor by animateColorAsState(
+                    targetValue = if (isConfirmingDone) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                    label = "detailDoneContainer"
+                )
+                val doneContentColor by animateColorAsState(
+                    targetValue = if (isConfirmingDone) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                    label = "detailDoneContent"
+                )
                 Button(
                     onClick = {
-                        if (reminder.isVariableAmount) {
-                            showVariableDoneDialog = true
+                        if (isConfirmingDone) {
+                            isConfirmingDone = false
+                            if (reminder.isVariableAmount) {
+                                showVariableDoneDialog = true
+                            } else {
+                                onMarkDoneClick(reminder.id, null)
+                                onNavigateBack()
+                            }
                         } else {
-                            onMarkDoneClick(reminder.id, null)
-                            onNavigateBack()
+                            isConfirmingDone = true
                         }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = doneContainerColor,
+                        contentColor = doneContentColor
+                    ),
+                    border = if (isConfirmingDone) {
+                        null
+                    } else {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -149,7 +191,10 @@ fun ReminderDetailScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.action_mark_done),
+                        text = stringResource(
+                            if (isConfirmingDone) R.string.detail_confirm_done_prompt
+                            else R.string.action_mark_done
+                        ),
                         fontWeight = FontWeight.SemiBold
                     )
                 }

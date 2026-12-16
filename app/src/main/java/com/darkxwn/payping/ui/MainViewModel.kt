@@ -245,6 +245,16 @@ class PayPingViewModel(
         }
     }
 
+    fun updateHistoryItem(id: Long, amountMinor: Long, paidAtEpochMillis: Long) {
+        viewModelScope.launch {
+            paymentRepository.updateHistoryPaymentDetails(
+                id = id,
+                amountMinor = amountMinor,
+                paidAtEpochMillis = paidAtEpochMillis
+            )
+        }
+    }
+
     fun deleteHistoryItem(id: Long) {
         viewModelScope.launch {
             paymentRepository.deleteHistoryItem(id)

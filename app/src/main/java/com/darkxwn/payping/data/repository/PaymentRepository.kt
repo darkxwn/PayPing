@@ -202,6 +202,20 @@ class PaymentRepository(
         )
     }
 
+    suspend fun updateHistoryPaymentDetails(
+        id: Long,
+        amountMinor: Long,
+        paidAtEpochMillis: Long
+    ) {
+        if (id <= 0L || amountMinor <= 0L || paidAtEpochMillis <= 0L) return
+        if (paidAtEpochMillis > System.currentTimeMillis() + 60_000L) return
+        historyDao.updatePaymentDetails(
+            id = id,
+            amountMinor = amountMinor,
+            paidAtEpochMillis = paidAtEpochMillis
+        )
+    }
+
     suspend fun deleteHistoryItem(id: Long) {
         historyDao.deleteById(id)
     }

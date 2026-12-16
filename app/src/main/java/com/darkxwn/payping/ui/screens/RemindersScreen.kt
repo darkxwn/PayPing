@@ -1,9 +1,21 @@
 package com.darkxwn.payping.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -25,7 +37,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -34,7 +46,6 @@ import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.EventRepeat
-import androidx.compose.material.icons.rounded.ListAlt
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Schedule
@@ -54,6 +65,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -68,6 +80,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -118,7 +131,7 @@ fun RemindersScreen(
 ) {
     var variableDoneReminder by remember { mutableStateOf<PaymentReminder?>(null) }
     var confirmingDoneId by remember { mutableStateOf<Long?>(null) }
-    var showCreateOptionsSheet by remember { mutableStateOf(false) }
+    var isCreateMenuExpanded by remember { mutableStateOf(false) }
     var showTemplatePickerSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(confirmingDoneId) {
@@ -157,32 +170,84 @@ fun RemindersScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showCreateOptionsSheet = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
+            val fabRotation by animateFloatAsState(
+                targetValue = if (isCreateMenuExpanded) 45f else 0f,
+                label = "createFabRotation"
+            )
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.padding(bottom = bottomBarClearance)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = stringResource(R.string.action_add_reminder)
-                )
+                AnimatedVisibility(
+                    visible = isCreateMenuExpanded,
+                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom) + scaleIn(initialScale = 0.85f),
+                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Bottom) + scaleOut(targetScale = 0.85f)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FabSpeedDialItem(
+                            label = stringResource(R.string.create_from_template_title),
+                            icon = Icons.AutoMirrored.Rounded.ListAlt,
+                            onClick = {
+                                isCreateMenuExpanded = false
+                                showTemplatePickerSheet = true
+                            }
+                        )
+                        FabSpeedDialItem(
+                            label = stringResource(R.string.create_manual_title),
+                            icon = Icons.Rounded.Edit,
+                            onClick = {
+                                isCreateMenuExpanded = false
+                                onAddClick()
+                            }
+                        )
+                    }
+                }
+
+                FloatingActionButton(
+                    onClick = { isCreateMenuExpanded = !isCreateMenuExpanded },
+                    containerColor = if (isCreateMenuExpanded) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                    contentColor = if (isCreateMenuExpanded) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onPrimary
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = stringResource(
+                            if (isCreateMenuExpanded) R.string.action_cancel
+                            else R.string.action_add_reminder
+                        ),
+                        modifier = Modifier.rotate(fabRotation)
+                    )
+                }
             }
         }
     ) { innerPadding ->
         val grouped = uiState.groupedReminders
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 8.dp,
-                bottom = 96.dp + bottomBarClearance
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(innerPadding)
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 8.dp,
+                    bottom = 96.dp + bottomBarClearance
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             if (!hasNotificationPermission) {
                 item(key = "permission_banner") {
                     NotificationPermissionBanner(
@@ -210,7 +275,7 @@ fun RemindersScreen(
 
             if (grouped.isEmpty) {
                 item(key = "empty_state") {
-                    EmptyRemindersState(onAddClick = { showCreateOptionsSheet = true })
+                    EmptyRemindersState(onAddClick = { isCreateMenuExpanded = true })
                 }
             } else {
                 if (grouped.overdue.isNotEmpty()) {
@@ -306,12 +371,32 @@ fun RemindersScreen(
                             isConfirmingDone = confirmingDoneId == reminder.id,
                             onCardClick = {
                                 confirmingDoneId = null
+                                isCreateMenuExpanded = false
                                 onEditClick(reminder.id)
                             },
                             onDoneClick = { handleDoneTap(reminder) }
                         )
                     }
                 }
+            }
+        }
+
+            AnimatedVisibility(
+                visible = isCreateMenuExpanded,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.28f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            isCreateMenuExpanded = false
+                        }
+                )
             }
         }
     }
@@ -324,20 +409,6 @@ fun RemindersScreen(
                 variableDoneReminder = null
                 onMarkDoneClick(pending.id, actualMinor)
             }
-        )
-    }
-
-    if (showCreateOptionsSheet) {
-        CreatePaymentModeSheet(
-            onManualClick = {
-                showCreateOptionsSheet = false
-                onAddClick()
-            },
-            onFromTemplateClick = {
-                showCreateOptionsSheet = false
-                showTemplatePickerSheet = true
-            },
-            onDismiss = { showCreateOptionsSheet = false }
         )
     }
 
@@ -1023,117 +1094,40 @@ private fun VariableAmountDoneDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CreatePaymentModeSheet(
-    onManualClick: () -> Unit,
-    onFromTemplateClick: () -> Unit,
-    onDismiss: () -> Unit
+private fun FabSpeedDialItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 4.dp
         ) {
             Text(
-                text = stringResource(R.string.create_payment_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 4.dp)
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
             )
-
-            Surface(
-                onClick = onManualClick,
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.create_manual_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = stringResource(R.string.create_manual_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Surface(
-                onClick = onFromTemplateClick,
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ListAlt,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.create_from_template_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = stringResource(R.string.create_from_template_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+        }
+        SmallFloatingActionButton(
+            onClick = onClick,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(end = 8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label
+            )
         }
     }
 }

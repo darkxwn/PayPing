@@ -16,29 +16,43 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,6 +69,7 @@ import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.logic.MoneyFormat
 import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.CategoryCatalog
+import com.darkxwn.payping.domain.model.CurrencyOption
 import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentType
@@ -64,12 +80,19 @@ import com.darkxwn.payping.ui.components.legibleCategoryAccentColor
 import com.darkxwn.payping.ui.components.paymentTypeLabel
 import com.darkxwn.payping.ui.components.recurrenceLabel
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     history: List<PaymentHistory>,
     language: AppLanguage,
+    onEditItem: (id: Long, amountMinor: Long, paidAtEpochMillis: Long) -> Unit = { _, _, _ -> },
     onDeleteItem: (Long) -> Unit,
     onClearAll: () -> Unit,
     customCategories: List<PaymentCategory> = emptyList(),
@@ -78,6 +101,8 @@ fun HistoryScreen(
 ) {
     var showClearAllConfirm by remember { mutableStateOf(false) }
     var itemToDelete by remember { mutableStateOf<PaymentHistory?>(null) }
+    var itemToEdit by remember { mutableStateOf<PaymentHistory?>(null) }
+    var pendingConfirm by remember { mutableStateOf<PendingHistoryEdit?>(null) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -153,6 +178,7 @@ fun HistoryScreen(
                         item = item,
                         customCategories = customCategories,
                         language = language,
+                        onEditClick = { itemToEdit = item },
                         onDeleteClick = { itemToDelete = item }
                     )
                 }
@@ -211,6 +237,64 @@ fun HistoryScreen(
             }
         )
     }
+
+    itemToEdit?.let { editing ->
+        HistoryEditDialog(
+            item = editing,
+            language = language,
+            onDismiss = { itemToEdit = null },
+            onRequestConfirm = { newAmountMinor, newPaidAtMillis ->
+                pendingConfirm = PendingHistoryEdit(
+                    item = editing,
+                    newAmountMinor = newAmountMinor,
+                    newPaidAtEpochMillis = newPaidAtMillis
+                )
+            }
+        )
+    }
+
+    pendingConfirm?.let { confirm ->
+        val oldAmountText = MoneyFormat.formatMinorAmount(confirm.item.amountMinor, confirm.item.currencyCode)
+        val newAmountText = MoneyFormat.formatMinorAmount(confirm.newAmountMinor, confirm.item.currencyCode)
+        val oldPaidText = formatDateTimeMillis(confirm.item.paidAtEpochMillis, language)
+        val newPaidText = formatDateTimeMillis(confirm.newPaidAtEpochMillis, language)
+        AlertDialog(
+            onDismissRequest = { pendingConfirm = null },
+            title = { Text(stringResource(R.string.history_edit_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.history_edit_confirm_body,
+                        confirm.item.title,
+                        oldAmountText,
+                        newAmountText,
+                        oldPaidText,
+                        newPaidText
+                    )
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onEditItem(
+                            confirm.item.id,
+                            confirm.newAmountMinor,
+                            confirm.newPaidAtEpochMillis
+                        )
+                        pendingConfirm = null
+                        itemToEdit = null
+                    }
+                ) {
+                    Text(stringResource(R.string.action_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingConfirm = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -219,6 +303,7 @@ private fun HistoryCard(
     item: PaymentHistory,
     customCategories: List<PaymentCategory>,
     language: AppLanguage,
+    onEditClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     val langTag = remember(language) {
@@ -375,12 +460,21 @@ private fun HistoryCard(
                     )
                 }
 
-                IconButton(onClick = onDeleteClick) {
-                    Icon(
-                        imageVector = Icons.Rounded.Delete,
-                        contentDescription = stringResource(R.string.action_delete),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onEditClick) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = stringResource(R.string.action_edit_payment),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onDeleteClick) {
+                        Icon(
+                            imageVector = Icons.Rounded.Delete,
+                            contentDescription = stringResource(R.string.action_delete),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -404,6 +498,283 @@ private fun HistoryMetaBadge(
             text = text,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private data class PendingHistoryEdit(
+    val item: PaymentHistory,
+    val newAmountMinor: Long,
+    val newPaidAtEpochMillis: Long
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HistoryEditDialog(
+    item: PaymentHistory,
+    language: AppLanguage,
+    onDismiss: () -> Unit,
+    onRequestConfirm: (newAmountMinor: Long, newPaidAtEpochMillis: Long) -> Unit
+) {
+    val zone = remember { ZoneId.systemDefault() }
+    val initialZdt = remember(item.id, item.paidAtEpochMillis) {
+        Instant.ofEpochMilli(item.paidAtEpochMillis).atZone(zone)
+    }
+    val initialNormalizedMillis = remember(initialZdt) {
+        initialZdt.withSecond(0).withNano(0).toInstant().toEpochMilli()
+    }
+
+    var amountInput by remember(item.id) {
+        mutableStateOf(MoneyFormat.minorToEditableInput(item.amountMinor, item.currencyCode))
+    }
+    var pickedDateEpochDay by remember(item.id) {
+        mutableLongStateOf(initialZdt.toLocalDate().toEpochDay())
+    }
+    var pickedHour by remember(item.id) { mutableIntStateOf(initialZdt.hour) }
+    var pickedMinute by remember(item.id) { mutableIntStateOf(initialZdt.minute) }
+
+    var showAmountError by remember { mutableStateOf(false) }
+    var showFutureError by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+
+    val pickedDate = LocalDate.ofEpochDay(pickedDateEpochDay)
+    val currencySymbol = remember(item.currencyCode) {
+        CurrencyOption.symbolFor(item.currencyCode)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.history_edit_title),
+                fontWeight = FontWeight.SemiBold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                OutlinedTextField(
+                    value = amountInput,
+                    onValueChange = {
+                        amountInput = it
+                        showAmountError = false
+                    },
+                    label = { Text(stringResource(R.string.field_amount_label)) },
+                    placeholder = { Text(stringResource(R.string.field_amount_placeholder)) },
+                    suffix = { Text(currencySymbol) },
+                    isError = showAmountError,
+                    supportingText = if (showAmountError) {
+                        { Text(stringResource(R.string.error_amount_invalid)) }
+                    } else null,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        onClick = { showDatePicker = true },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.weight(1.3f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Event,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.history_actual_date_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = formatLocalDate(pickedDate, language),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        onClick = { showTimePicker = true },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.weight(0.9f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.history_actual_time_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = MoneyFormat.formatTime(pickedHour, pickedMinute),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (showFutureError) {
+                    Text(
+                        text = stringResource(R.string.history_edit_future_error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.history_edit_schedule_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val parsedMinor = MoneyFormat.parseAmountToMinor(
+                        raw = amountInput,
+                        currencyCode = item.currencyCode,
+                        allowZero = false
+                    )
+                    val candidateMillis = ZonedDateTime.of(
+                        pickedDate,
+                        LocalTime.of(pickedHour, pickedMinute),
+                        zone
+                    ).toInstant().toEpochMilli()
+                    val isFuture = candidateMillis > System.currentTimeMillis()
+
+                    showAmountError = parsedMinor == null
+                    showFutureError = isFuture
+
+                    if (parsedMinor != null && !isFuture) {
+                        if (parsedMinor == item.amountMinor && candidateMillis == initialNormalizedMillis) {
+                            onDismiss()
+                        } else {
+                            onRequestConfirm(parsedMinor, candidateMillis)
+                        }
+                    }
+                }
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = pickedDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    val date = Instant.ofEpochMilli(utcTimeMillis)
+                        .atZone(ZoneOffset.UTC)
+                        .toLocalDate()
+                    return !date.isAfter(LocalDate.now())
+                }
+            }
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            pickedDateEpochDay = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneOffset.UTC)
+                                .toLocalDate()
+                                .toEpochDay()
+                            showFutureError = false
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text(stringResource(R.string.action_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = pickedHour,
+            initialMinute = pickedMinute,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text(stringResource(R.string.dialog_select_time_title)) },
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickedHour = timePickerState.hour
+                        pickedMinute = timePickerState.minute
+                        showFutureError = false
+                        showTimePicker = false
+                    }
+                ) {
+                    Text(stringResource(R.string.action_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
         )
     }
 }
