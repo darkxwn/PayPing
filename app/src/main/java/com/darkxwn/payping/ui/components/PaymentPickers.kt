@@ -55,9 +55,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -640,27 +637,16 @@ fun ServiceBadgePickerSheet(
                 )
             }
 
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val modes = listOf(
-                    BadgePickerMode.TEXT to R.string.badge_mode_text_short,
-                    BadgePickerMode.ICON to R.string.badge_mode_icon_short,
-                    BadgePickerMode.SERVICE to R.string.badge_mode_service_short
-                )
-                modes.forEachIndexed { index, (pickerMode, labelRes) ->
-                    SegmentedButton(
-                        selected = mode == pickerMode,
-                        onClick = { mode = pickerMode },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                        icon = {}
-                    ) {
-                        Text(
-                            text = stringResource(labelRes),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
+            val modes = listOf(
+                BadgePickerMode.TEXT to stringResource(R.string.badge_mode_text_short),
+                BadgePickerMode.ICON to stringResource(R.string.badge_mode_icon_short),
+                BadgePickerMode.SERVICE to stringResource(R.string.badge_mode_service_short)
+            )
+            PayPingSegmentedControl(
+                options = modes,
+                selected = mode,
+                onSelect = { mode = it }
+            )
 
             when (mode) {
                 BadgePickerMode.TEXT -> {

@@ -26,9 +26,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,11 +45,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.model.AppLockTimeout
 import com.darkxwn.payping.domain.model.AppSettings
+import com.darkxwn.payping.ui.components.PayPingSegmentedControl
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import com.darkxwn.payping.ui.security.AppLockHelper
 import com.darkxwn.payping.ui.security.findFragmentActivity
@@ -154,28 +151,12 @@ fun SecurityScreen(
                             AppLockTimeout.FIVE_MINUTES to R.string.security_timeout_5m,
                             AppLockTimeout.TEN_MINUTES to R.string.security_timeout_10m
                         )
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            timeoutOptions.forEachIndexed { index, (timeout, labelRes) ->
-                                SegmentedButton(
-                                    selected = settings.appLockTimeout == timeout,
-                                    onClick = { onAppLockTimeoutChange(timeout) },
-                                    enabled = settings.appLockEnabled,
-                                    shape = SegmentedButtonDefaults.itemShape(
-                                        index = index,
-                                        count = timeoutOptions.size
-                                    ),
-                                    icon = {}
-                                ) {
-                                    Text(
-                                        text = stringResource(labelRes),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                }
-                            }
-                        }
+                        PayPingSegmentedControl(
+                            options = timeoutOptions.map { (timeout, labelRes) -> timeout to stringResource(labelRes) },
+                            selected = settings.appLockTimeout,
+                            onSelect = onAppLockTimeoutChange,
+                            enabled = settings.appLockEnabled
+                        )
                     }
                 }
             }

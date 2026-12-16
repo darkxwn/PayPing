@@ -288,6 +288,12 @@ class PayPingViewModel(
         }
     }
 
+    fun deleteHistoryItems(ids: Set<Long>) {
+        viewModelScope.launch {
+            paymentRepository.deleteHistoryItems(ids)
+        }
+    }
+
     fun clearHistory() {
         viewModelScope.launch {
             paymentRepository.clearHistory()

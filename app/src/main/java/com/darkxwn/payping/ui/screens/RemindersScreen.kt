@@ -60,9 +60,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -96,6 +93,7 @@ import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.ui.MainUiState
 import com.darkxwn.payping.ui.components.ConfirmDonePaymentDialog
+import com.darkxwn.payping.ui.components.PayPingSegmentedControl
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
 import com.darkxwn.payping.ui.components.RecurrenceAndDurationBadge
 import com.darkxwn.payping.ui.components.formatLocalDate
@@ -257,38 +255,21 @@ fun RemindersScreen(
             ) {
             if (uiState.archivedReminders.isNotEmpty() || showArchived) {
                 item(key = "archive_toggle") {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        SegmentedButton(
-                            selected = !showArchived,
-                            onClick = { showArchived = false },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                            icon = {}
-                        ) {
-                            Text(
-                                text = "${stringResource(R.string.reminders_tab_active)} (${uiState.reminders.size})",
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        SegmentedButton(
-                            selected = showArchived,
-                            onClick = {
+                    val archiveTabs = listOf(
+                        false to "${stringResource(R.string.reminders_tab_active)} (${uiState.reminders.size})",
+                        true to "${stringResource(R.string.reminders_tab_archive)} (${uiState.archivedReminders.size})"
+                    )
+                    PayPingSegmentedControl(
+                        options = archiveTabs,
+                        selected = showArchived,
+                        onSelect = { targetArchived ->
+                            if (targetArchived) {
                                 confirmingDoneId = null
                                 isCreateMenuExpanded = false
-                                showArchived = true
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                            icon = {}
-                        ) {
-                            Text(
-                                text = "${stringResource(R.string.reminders_tab_archive)} (${uiState.archivedReminders.size})",
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            }
+                            showArchived = targetArchived
                         }
-                    }
+                    )
                 }
             }
 

@@ -289,6 +289,11 @@ class PaymentRepository(
         historyDao.deleteById(id)
     }
 
+    suspend fun deleteHistoryItems(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        historyDao.deleteByIds(ids.toList())
+    }
+
     suspend fun clearHistory() {
         historyDao.deleteAll()
     }

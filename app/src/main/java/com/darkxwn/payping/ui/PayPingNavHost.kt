@@ -369,6 +369,7 @@ fun PayPingAppScreen(
                                         viewModel.updateHistoryItem(id, amountMinor, paidAtEpochMillis)
                                     },
                                     onDeleteItem = { id -> viewModel.deleteHistoryItem(id) },
+                                    onDeleteItems = { ids -> viewModel.deleteHistoryItems(ids) },
                                     onClearAll = { viewModel.clearHistory() },
                                     customCategories = uiState.customCategories,
                                     bottomBarClearance = floatingClearance

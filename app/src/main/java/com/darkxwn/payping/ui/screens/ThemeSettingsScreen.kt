@@ -31,9 +31,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +49,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.model.AppFont
@@ -64,6 +60,7 @@ import com.darkxwn.payping.domain.model.FontScaleRange
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.PaletteStyle
 import com.darkxwn.payping.ui.components.ColorPickerDialog
+import com.darkxwn.payping.ui.components.PayPingSegmentedControl
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import com.darkxwn.payping.ui.theme.fontFamilyFor
 import kotlin.math.roundToInt
@@ -107,24 +104,11 @@ fun ThemeSettingsScreen(
                     AppThemeMode.LIGHT to R.string.theme_light,
                     AppThemeMode.DARK to R.string.theme_dark
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    options.forEachIndexed { index, (mode, labelRes) ->
-                        SegmentedButton(
-                            selected = settings.themeMode == mode,
-                            onClick = { onThemeModeChange(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                            icon = {}
-                        ) {
-                            Text(
-                                text = stringResource(labelRes),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                    }
-                }
+                PayPingSegmentedControl(
+                    options = options.map { (mode, labelRes) -> mode to stringResource(labelRes) },
+                    selected = settings.themeMode,
+                    onSelect = onThemeModeChange
+                )
             }
 
             ExternalSectionTitle(stringResource(R.string.theme_section_pure_black))
@@ -133,24 +117,11 @@ fun ThemeSettingsScreen(
                     false to R.string.theme_black_standard,
                     true to R.string.theme_black_pure
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    blackOptions.forEachIndexed { index, (pureBlack, labelRes) ->
-                        SegmentedButton(
-                            selected = settings.pureBlack == pureBlack,
-                            onClick = { onPureBlackChange(pureBlack) },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = blackOptions.size),
-                            icon = {}
-                        ) {
-                            Text(
-                                text = stringResource(labelRes),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                    }
-                }
+                PayPingSegmentedControl(
+                    options = blackOptions.map { (pureBlack, labelRes) -> pureBlack to stringResource(labelRes) },
+                    selected = settings.pureBlack,
+                    onSelect = onPureBlackChange
+                )
             }
 
             ExternalSectionTitle(stringResource(R.string.theme_section_color))
@@ -468,24 +439,11 @@ fun ThemeSettingsScreen(
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        scaleOptions.forEachIndexed { index, (useSystem, labelRes) ->
-                            SegmentedButton(
-                                selected = settings.useSystemFontScale == useSystem,
-                                onClick = { onUseSystemFontScaleChange(useSystem) },
-                                shape = SegmentedButtonDefaults.itemShape(index = index, count = scaleOptions.size),
-                                icon = {}
-                            ) {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
-                        }
-                    }
+                    PayPingSegmentedControl(
+                        options = scaleOptions.map { (useSystem, labelRes) -> useSystem to stringResource(labelRes) },
+                        selected = settings.useSystemFontScale,
+                        onSelect = onUseSystemFontScaleChange
+                    )
 
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(
@@ -563,24 +521,11 @@ fun ThemeSettingsScreen(
                     BottomBarStyle.PINNED to R.string.theme_bar_pinned,
                     BottomBarStyle.FLOATING to R.string.theme_bar_floating
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    barOptions.forEachIndexed { index, (style, labelRes) ->
-                        SegmentedButton(
-                            selected = settings.bottomBarStyle == style,
-                            onClick = { onBottomBarStyleChange(style) },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = barOptions.size),
-                            icon = {}
-                        ) {
-                            Text(
-                                text = stringResource(labelRes),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                    }
-                }
+                PayPingSegmentedControl(
+                    options = barOptions.map { (style, labelRes) -> style to stringResource(labelRes) },
+                    selected = settings.bottomBarStyle,
+                    onSelect = onBottomBarStyleChange
+                )
             }
 
             ExternalSectionTitle(stringResource(R.string.theme_section_liquid_glass))
@@ -590,24 +535,11 @@ fun ThemeSettingsScreen(
                     LiquidGlassLevel.STANDARD to R.string.theme_glass_standard,
                     LiquidGlassLevel.MAXIMUM to R.string.theme_glass_maximum
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    glassOptions.forEachIndexed { index, (level, labelRes) ->
-                        SegmentedButton(
-                            selected = settings.liquidGlassLevel == level,
-                            onClick = { onLiquidGlassLevelChange(level) },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = glassOptions.size),
-                            icon = {}
-                        ) {
-                            Text(
-                                text = stringResource(labelRes),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                    }
-                }
+                PayPingSegmentedControl(
+                    options = glassOptions.map { (level, labelRes) -> level to stringResource(labelRes) },
+                    selected = settings.liquidGlassLevel,
+                    onSelect = onLiquidGlassLevelChange
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))

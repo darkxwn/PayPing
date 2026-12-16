@@ -223,4 +223,47 @@ class ReminderPlannerTest {
             triggers[0].triggerAtEpochMillis
         )
     }
+
+    @Test
+    fun buildDailyChart_projectsRecurringAndExcludesArchived() {
+        val monthly = reminder(
+            id = 1,
+            title = "Rent",
+            amountMinor = 1000_00,
+            currency = "RUB",
+            dueDate = LocalDate.of(2026, 11, 27)
+        )
+        val archived = reminder(
+            id = 2,
+            title = "Archived",
+            amountMinor = 500_00,
+            currency = "RUB",
+            dueDate = LocalDate.of(2026, 11, 27)
+        ).copy(isArchived = true)
+        val once = reminder(
+            id = 3,
+            title = "Tax",
+            amountMinor = 250_00,
+            currency = "RUB",
+            dueDate = LocalDate.of(2026, 11, 27)
+        ).copy(recurrence = RecurrenceType.ONCE)
+
+        val weekChart = ReminderPlanner.buildDailyChart(
+            reminders = listOf(monthly, archived, once),
+            today = today,
+            period = ChartPeriod.WEEK,
+            preferredCurrencyCode = "RUB"
+        )
+        assertEquals(7, weekChart.entries.size)
+        assertEquals(1250_00L, weekChart.entries.first { it.date == LocalDate.of(2026, 11, 27) }.totalMinor)
+        assertEquals(1250_00L, weekChart.totalMinor)
+
+        val halfYearChart = ReminderPlanner.buildDailyChart(
+            reminders = listOf(monthly, once),
+            today = today,
+            period = ChartPeriod.HALF_YEAR,
+            preferredCurrencyCode = "RUB"
+        )
+        assertEquals(6 * 1000_00L + 250_00L, halfYearChart.totalMinor)
+    }
 }

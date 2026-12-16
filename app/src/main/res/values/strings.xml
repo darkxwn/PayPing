@@ -396,4 +396,39 @@
     <string name="badge_archived">Archived</string>
     <string name="snackbar_archived">%1$s moved to archive</string>
     <string name="snackbar_unarchived">%1$s restored from archive</string>
+
+    <!-- Home Chart & History Context Menu -->
+    <string name="home_chart_title">Daily schedule</string>
+    <string name="home_chart_period_week">Week</string>
+    <string name="home_chart_period_month">Month</string>
+    <string name="home_chart_period_half_year">6 mos</string>
+    <string name="home_chart_period_year">Year</string>
+    <string name="home_chart_total">Total: %1$s</string>
+    <string name="home_chart_empty">No scheduled payments in this period</string>
+    <string name="history_action_find_all">Find all</string>
+    <string name="history_action_select">Select</string>
+    <string name="history_action_select_all">Select all</string>
+    <string name="history_selected_count">Selected: %1$d</string>
+    <string name="dialog_delete_history_multi_title">Delete selected entries?</string>
+    <string name="dialog_delete_history_multi_body">Delete %1$d selected history entries? This cannot be undone.</string>
+
+    <!-- Category Chart & History Grouping/Filters -->
+    <string name="home_category_chart_title">By category</string>
+    <string name="home_category_chart_empty">No expenses in this period</string>
+    <string name="history_group_this_week">This week</string>
+    <string name="history_group_this_month">This month</string>
+    <string name="history_group_older">Earlier</string>
+    <string name="history_filter_period_all">All time</string>
+    <string name="history_filter_period_7d">7 days</string>
+    <string name="history_filter_period_30d">30 days</string>
+    <string name="history_filter_period_year">Year</string>
+    <string name="history_filter_period_custom">Custom</string>
+    <string name="history_filter_period_title">Time period</string>
+    <string name="history_filter_from_date">From</string>
+    <string name="history_filter_to_date">To</string>
+    <string name="history_filter_payment_all">All payments</string>
+    <string name="history_filter_payment_title">Select payment</string>
+    <string name="history_filter_reset">Reset</string>
+    <string name="history_filter_empty_title">No matching entries</string>
+    <string name="history_filter_empty_subtitle">Try adjusting or resetting the active filters.</string>
 </resources>

@@ -20,9 +20,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -41,13 +38,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.logic.MoneyFormat
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.NotificationDoneActionMode
 import com.darkxwn.payping.domain.model.QuietHoursBehavior
+import com.darkxwn.payping.ui.components.PayPingSegmentedControl
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import java.time.LocalTime
 
@@ -108,27 +105,11 @@ fun NotificationRulesScreen(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        options.forEachIndexed { index, (mode, labelRes) ->
-                            SegmentedButton(
-                                selected = settings.notificationDoneActionMode == mode,
-                                onClick = { onDoneActionModeChange(mode) },
-                                shape = SegmentedButtonDefaults.itemShape(
-                                    index = index,
-                                    count = options.size
-                                ),
-                                icon = {}
-                            ) {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
-                        }
-                    }
+                    PayPingSegmentedControl(
+                        options = options.map { (mode, labelRes) -> mode to stringResource(labelRes) },
+                        selected = settings.notificationDoneActionMode,
+                        onSelect = onDoneActionModeChange
+                    )
 
                     Text(
                         text = stringResource(hintRes),
@@ -271,28 +252,12 @@ fun NotificationRulesScreen(
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            behaviorOptions.forEachIndexed { index, (behavior, labelRes) ->
-                                SegmentedButton(
-                                    selected = settings.quietHoursBehavior == behavior,
-                                    onClick = { onQuietHoursBehaviorChange(behavior) },
-                                    enabled = settings.quietHoursEnabled,
-                                    shape = SegmentedButtonDefaults.itemShape(
-                                        index = index,
-                                        count = behaviorOptions.size
-                                    ),
-                                    icon = {}
-                                ) {
-                                    Text(
-                                        text = stringResource(labelRes),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = MaterialTheme.typography.labelLarge
-                                    )
-                                }
-                            }
-                        }
+                        PayPingSegmentedControl(
+                            options = behaviorOptions.map { (behavior, labelRes) -> behavior to stringResource(labelRes) },
+                            selected = settings.quietHoursBehavior,
+                            onSelect = onQuietHoursBehaviorChange,
+                            enabled = settings.quietHoursEnabled
+                        )
                         Text(
                             text = behaviorHint,
                             style = MaterialTheme.typography.bodySmall,

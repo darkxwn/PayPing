@@ -107,6 +107,9 @@ interface PaymentHistoryDao {
     @Query("DELETE FROM payment_history WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("DELETE FROM payment_history WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
     @Query("DELETE FROM payment_history")
     suspend fun deleteAll()
 }
