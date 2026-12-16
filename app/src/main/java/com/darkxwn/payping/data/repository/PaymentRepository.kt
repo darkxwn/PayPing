@@ -48,6 +48,10 @@ class PaymentRepository(
         entities.map { it.toDomain() }
     }
 
+    val archivedReminders: Flow<List<PaymentReminder>> = reminderDao.observeArchived().map { entities ->
+        entities.map { it.toDomain() }
+    }
+
     val history: Flow<List<PaymentHistory>> = historyDao.observeAll().map { entities ->
         entities.map { it.toDomain() }
     }
@@ -137,6 +141,21 @@ class PaymentRepository(
         val existing = reminderDao.getById(id)?.toDomain()
         alarmScheduler.cancelReminder(id, existing?.remindDaysBefore.orEmpty())
         reminderDao.deleteById(id)
+    }
+
+    suspend fun setReminderArchived(id: Long, archived: Boolean): String? {
+        val entity = reminderDao.getById(id) ?: return null
+        val domain = entity.toDomain()
+        val updated = domain.copy(
+            isArchived = archived,
+            updatedAtEpochMillis = System.currentTimeMillis()
+        )
+        reminderDao.update(updated.toEntity())
+        alarmScheduler.cancelReminder(updated.id, domain.remindDaysBefore)
+        if (!archived) {
+            alarmScheduler.scheduleReminder(updated)
+        }
+        return updated.title
     }
 
     suspend fun markReminderDone(

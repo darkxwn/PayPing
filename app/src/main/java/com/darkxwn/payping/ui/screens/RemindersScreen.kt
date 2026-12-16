@@ -18,12 +18,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,18 +35,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.EventRepeat
-import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -63,9 +60,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -86,9 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.darkxwn.payping.R
-import com.darkxwn.payping.domain.logic.CurrencyTotal
 import com.darkxwn.payping.domain.logic.MoneyFormat
-import com.darkxwn.payping.domain.logic.ReminderSummary
 import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.CategoryCatalog
 import com.darkxwn.payping.domain.model.PaymentCategory
@@ -97,14 +94,13 @@ import com.darkxwn.payping.domain.model.PaymentTemplateCatalog
 import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
-import com.darkxwn.payping.domain.update.AppReleaseInfo
 import com.darkxwn.payping.ui.MainUiState
 import com.darkxwn.payping.ui.components.ConfirmDonePaymentDialog
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
+import com.darkxwn.payping.ui.components.RecurrenceAndDurationBadge
 import com.darkxwn.payping.ui.components.formatLocalDate
 import com.darkxwn.payping.ui.components.legibleCategoryAccentColor
 import com.darkxwn.payping.ui.components.paymentTypeLabel
-import com.darkxwn.payping.ui.components.recurrenceDisplayLabel
 import com.darkxwn.payping.ui.components.remindDayChipLabel
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
 import kotlinx.coroutines.delay
@@ -113,15 +109,11 @@ import kotlinx.coroutines.delay
 @Composable
 fun RemindersScreen(
     uiState: MainUiState,
-    hasNotificationPermission: Boolean,
-    availableUpdate: AppReleaseInfo? = null,
-    onRequestNotificationPermission: () -> Unit,
-    onOpenUpdateClick: () -> Unit = {},
-    onDismissUpdateBanner: () -> Unit = {},
     onAddClick: () -> Unit,
     onAddTemplateClick: (String) -> Unit = {},
     onEditClick: (Long) -> Unit,
     onMarkDoneClick: (Long, Long?, Int?, PeriodUnit?) -> Unit,
+    onUnarchiveClick: (Long) -> Unit = {},
     bottomBarClearance: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
@@ -129,6 +121,7 @@ fun RemindersScreen(
     var confirmingDoneId by remember { mutableStateOf<Long?>(null) }
     var isCreateMenuExpanded by remember { mutableStateOf(false) }
     var showTemplatePickerSheet by remember { mutableStateOf(false) }
+    var showArchived by remember { mutableStateOf(false) }
 
     LaunchedEffect(confirmingDoneId) {
         if (confirmingDoneId != null) {
@@ -156,7 +149,7 @@ fun RemindersScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = stringResource(R.string.app_name),
+                        text = stringResource(R.string.nav_reminders),
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -262,32 +255,64 @@ fun RemindersScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-            if (!hasNotificationPermission) {
-                item(key = "permission_banner") {
-                    NotificationPermissionBanner(
-                        onAllowClick = onRequestNotificationPermission
-                    )
+            if (uiState.archivedReminders.isNotEmpty() || showArchived) {
+                item(key = "archive_toggle") {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        SegmentedButton(
+                            selected = !showArchived,
+                            onClick = { showArchived = false },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                            icon = {}
+                        ) {
+                            Text(
+                                text = "${stringResource(R.string.reminders_tab_active)} (${uiState.reminders.size})",
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        SegmentedButton(
+                            selected = showArchived,
+                            onClick = {
+                                confirmingDoneId = null
+                                isCreateMenuExpanded = false
+                                showArchived = true
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                            icon = {}
+                        ) {
+                            Text(
+                                text = "${stringResource(R.string.reminders_tab_archive)} (${uiState.archivedReminders.size})",
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
 
-            if (availableUpdate != null) {
-                item(key = "update_banner") {
-                    UpdateAvailableBanner(
-                        release = availableUpdate,
-                        onOpenClick = onOpenUpdateClick,
-                        onDismissClick = onDismissUpdateBanner
-                    )
+            if (showArchived) {
+                if (uiState.archivedReminders.isEmpty()) {
+                    item(key = "empty_archive_state") {
+                        EmptyArchiveState()
+                    }
+                } else {
+                    items(uiState.archivedReminders, key = { "archived_${it.id}" }) { reminder ->
+                        ReminderCard(
+                            reminder = reminder,
+                            customCategories = uiState.customCategories,
+                            language = uiState.settings.language,
+                            isOverdue = false,
+                            isToday = false,
+                            isConfirmingDone = false,
+                            onCardClick = { onEditClick(reminder.id) },
+                            onDoneClick = {},
+                            onUnarchiveClick = { onUnarchiveClick(reminder.id) }
+                        )
+                    }
                 }
-            }
-
-            item(key = "summary_card") {
-                SummaryOverviewCards(
-                    summary = uiState.summary,
-                    defaultCurrencyCode = uiState.settings.defaultCurrencyCode
-                )
-            }
-
-            if (grouped.isEmpty) {
+            } else if (grouped.isEmpty) {
                 item(key = "empty_state") {
                     EmptyRemindersState(onAddClick = { isCreateMenuExpanded = true })
                 }
@@ -439,247 +464,6 @@ fun RemindersScreen(
 }
 
 @Composable
-private fun NotificationPermissionBanner(
-    onAllowClick: () -> Unit
-) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.NotificationsOff,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onErrorContainer
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.banner_notifications_disabled_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onErrorContainer
-                )
-                Text(
-                    text = stringResource(R.string.banner_notifications_disabled_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer
-                )
-            }
-            TextButton(onClick = onAllowClick) {
-                Text(
-                    text = stringResource(R.string.action_allow),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpdateAvailableBanner(
-    release: AppReleaseInfo,
-    onOpenClick: () -> Unit,
-    onDismissClick: () -> Unit
-) {
-    Card(
-        onClick = onOpenClick,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.SystemUpdate,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.update_banner_title, release.tagName),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    if (release.isPreRelease) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.tertiaryContainer
-                        ) {
-                            Text(
-                                text = stringResource(R.string.update_prerelease_badge),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.update_banner_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                )
-            }
-            TextButton(onClick = onOpenClick) {
-                Text(
-                    text = stringResource(R.string.update_banner_action),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            IconButton(
-                onClick = onDismissClick,
-                modifier = Modifier.size(32.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.action_cancel),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SummaryOverviewCards(
-    summary: ReminderSummary,
-    defaultCurrencyCode: String
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            SummarySplitCard(
-                label = stringResource(R.string.summary_next_7_days),
-                totals = summary.next7DaysTotals,
-                defaultCurrencyCode = defaultCurrencyCode,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            )
-            SummarySplitCard(
-                label = stringResource(R.string.summary_end_of_month),
-                totals = summary.endOfMonthTotals,
-                defaultCurrencyCode = defaultCurrencyCode,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            )
-        }
-
-        if (summary.overdueCount > 0) {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
-                )
-            ) {
-                Text(
-                    text = stringResource(R.string.summary_includes_overdue, summary.overdueCount),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SummarySplitCard(
-    label: String,
-    totals: List<CurrencyTotal>,
-    defaultCurrencyCode: String,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
-    ) {
-        SummaryColumn(
-            label = label,
-            totals = totals,
-            defaultCurrencyCode = defaultCurrencyCode,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp)
-        )
-    }
-}
-
-@Composable
-private fun SummaryColumn(
-    label: String,
-    totals: List<CurrencyTotal>,
-    defaultCurrencyCode: String,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        if (totals.isEmpty()) {
-            Text(
-                text = MoneyFormat.formatMinorAmount(0L, defaultCurrencyCode),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        } else {
-            totals.forEachIndexed { index, item ->
-                Text(
-                    text = MoneyFormat.formatMinorAmount(item.totalMinor, item.currencyCode),
-                    style = if (index == 0) {
-                        MaterialTheme.typography.titleLarge
-                    } else {
-                        MaterialTheme.typography.titleMedium
-                    },
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun BucketSectionHeader(
     title: String,
     count: Int,
@@ -716,7 +500,8 @@ private fun ReminderCard(
     isToday: Boolean,
     isConfirmingDone: Boolean,
     onCardClick: () -> Unit,
-    onDoneClick: () -> Unit
+    onDoneClick: () -> Unit,
+    onUnarchiveClick: (() -> Unit)? = null
 ) {
     val containerColor = when {
         isOverdue -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
@@ -925,14 +710,10 @@ private fun ReminderCard(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (reminder.recurrence != RecurrenceType.ONCE) {
-                            MetaBadge(
-                                icon = Icons.Rounded.EventRepeat,
-                                text = recurrenceDisplayLabel(
-                                    recurrence = reminder.recurrence,
-                                    intervalCount = reminder.recurrenceIntervalCount,
-                                    intervalUnit = reminder.recurrenceIntervalUnit
-                                ),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            RecurrenceAndDurationBadge(
+                                recurrence = reminder.recurrence,
+                                intervalCount = reminder.recurrenceIntervalCount,
+                                intervalUnit = reminder.recurrenceIntervalUnit
                             )
                         }
                     }
@@ -959,29 +740,49 @@ private fun ReminderCard(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                FilledTonalButton(
-                    onClick = onDoneClick,
-                    modifier = Modifier.animateContentSize(),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = doneContainerColor,
-                        contentColor = doneContentColor
-                    )
-                ) {
-                    Icon(
-                        imageVector = if (isConfirmingDone) Icons.Rounded.DoneAll else Icons.Rounded.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(
-                            if (isConfirmingDone) R.string.action_confirm_done else R.string.action_mark_done
-                        ),
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                if (onUnarchiveClick != null) {
+                    FilledTonalButton(
+                        onClick = onUnarchiveClick,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Unarchive,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.action_unarchive),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                } else {
+                    FilledTonalButton(
+                        onClick = onDoneClick,
+                        modifier = Modifier.animateContentSize(),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = doneContainerColor,
+                            contentColor = doneContentColor
+                        )
+                    ) {
+                        Icon(
+                            imageVector = if (isConfirmingDone) Icons.Rounded.DoneAll else Icons.Rounded.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(
+                                if (isConfirmingDone) R.string.action_confirm_done else R.string.action_mark_done
+                            ),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
         }
@@ -1007,6 +808,40 @@ private fun MetaBadge(
             style = MaterialTheme.typography.bodySmall,
             color = tint
         )
+    }
+}
+
+@Composable
+private fun EmptyArchiveState() {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Archive,
+                contentDescription = null,
+                modifier = Modifier.size(44.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = stringResource(R.string.reminders_archive_empty_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = stringResource(R.string.reminders_archive_empty_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

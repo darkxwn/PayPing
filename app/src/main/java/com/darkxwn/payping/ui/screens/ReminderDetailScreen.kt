@@ -22,19 +22,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -76,7 +83,8 @@ import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
 import com.darkxwn.payping.ui.components.formatLocalDate
 import com.darkxwn.payping.ui.components.legibleCategoryAccentColor
 import com.darkxwn.payping.ui.components.paymentTypeLabel
-import com.darkxwn.payping.ui.components.recurrenceDisplayLabel
+import com.darkxwn.payping.ui.components.periodDurationLabel
+import com.darkxwn.payping.ui.components.recurrenceLabel
 import com.darkxwn.payping.ui.components.remindDayChipLabel
 import com.darkxwn.payping.ui.components.resolveInstalledAppLabel
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
@@ -94,6 +102,8 @@ fun ReminderDetailScreen(
     liquidGlassLevel: LiquidGlassLevel,
     loadReminder: suspend (Long) -> PaymentReminder?,
     onEditClick: (Long) -> Unit,
+    onCreateCopyClick: (Long) -> Unit = {},
+    onToggleArchiveClick: (Long, Boolean) -> Unit = { _, _ -> },
     onMarkDoneClick: (Long, Long?, Int?, PeriodUnit?) -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -132,6 +142,7 @@ fun ReminderDetailScreen(
         modifier = modifier,
         actions = {
             if (reminder != null) {
+                var menuExpanded by remember { mutableStateOf(false) }
                 Spacer(modifier = Modifier.width(8.dp))
                 CircularGlassIconButton(
                     icon = Icons.Rounded.Edit,
@@ -139,10 +150,58 @@ fun ReminderDetailScreen(
                     onClick = { onEditClick(reminder.id) },
                     contentDescription = stringResource(R.string.action_edit_payment)
                 )
+                Spacer(modifier = Modifier.width(8.dp))
+                Box {
+                    CircularGlassIconButton(
+                        icon = Icons.Rounded.MoreVert,
+                        liquidGlassLevel = liquidGlassLevel,
+                        onClick = { menuExpanded = true },
+                        contentDescription = stringResource(R.string.action_more_options)
+                    )
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_create_from_existing)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onCreateCopyClick(reminder.id)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (reminder.isArchived) R.string.action_unarchive
+                                        else R.string.action_archive
+                                    )
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (reminder.isArchived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onToggleArchiveClick(reminder.id, !reminder.isArchived)
+                                onNavigateBack()
+                            }
+                        )
+                    }
+                }
             }
         },
         bottomBar = {
-            if (reminder != null) {
+            if (reminder != null && !reminder.isArchived) {
                 val doneContainerColor by animateColorAsState(
                     targetValue = if (isConfirmingDone) {
                         MaterialTheme.colorScheme.primary
@@ -290,6 +349,21 @@ fun ReminderDetailScreen(
                                         } else {
                                             MaterialTheme.colorScheme.primary
                                         }
+                                    )
+                                }
+                            }
+
+                            if (reminder.isArchived) {
+                                Surface(
+                                    shape = RoundedCornerShape(100.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.badge_archived),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
                             }
@@ -457,12 +531,21 @@ fun ReminderDetailScreen(
                             DetailInfoRow(
                                 icon = Icons.Rounded.Repeat,
                                 label = stringResource(R.string.field_recurrence_label),
-                                value = recurrenceDisplayLabel(
-                                    recurrence = reminder.recurrence,
-                                    intervalCount = reminder.recurrenceIntervalCount,
-                                    intervalUnit = reminder.recurrenceIntervalUnit
-                                )
+                                value = recurrenceLabel(reminder.recurrence)
                             )
+                            if (reminder.recurrence == RecurrenceType.PERIOD) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                )
+                                DetailInfoRow(
+                                    icon = Icons.Rounded.EventRepeat,
+                                    label = stringResource(R.string.field_period_duration_label),
+                                    value = periodDurationLabel(
+                                        reminder.recurrenceIntervalCount,
+                                        reminder.recurrenceIntervalUnit
+                                    )
+                                )
+                            }
                             HorizontalDivider(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                             )

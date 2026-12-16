@@ -19,23 +19,29 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -100,7 +106,7 @@ import com.darkxwn.payping.ui.components.ServiceBadgePickerSheet
 import com.darkxwn.payping.ui.components.formatLocalDate
 import com.darkxwn.payping.ui.components.paymentTypeLabel
 import com.darkxwn.payping.ui.components.periodDurationLabel
-import com.darkxwn.payping.ui.components.recurrenceDisplayLabel
+import com.darkxwn.payping.ui.components.recurrenceLabel
 import com.darkxwn.payping.ui.components.remindDayChipLabel
 import com.darkxwn.payping.ui.components.resolveInstalledAppLabel
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
@@ -121,6 +127,9 @@ fun ReminderEditScreen(
     onDelete: (Long) -> Unit,
     onNavigateBack: () -> Unit,
     templateId: String? = null,
+    copyFromId: Long = -1L,
+    onCreateFromThis: (Long) -> Unit = {},
+    onToggleArchive: (Long, Boolean) -> Unit = { _, _ -> },
     liquidGlassLevel: LiquidGlassLevel = LiquidGlassLevel.NONE,
     defaultNotifyHour: Int = ReminderConstants.DEFAULT_NOTIFY_HOUR,
     defaultNotifyMinute: Int = ReminderConstants.DEFAULT_NOTIFY_MINUTE,
@@ -131,56 +140,57 @@ fun ReminderEditScreen(
 ) {
     val context = LocalContext.current
     val isEditMode = reminderId > 0L
+    val stateKey = "${reminderId}_${templateId.orEmpty()}_$copyFromId"
     val langTag = remember(language) {
         language.resolvedLocaleTag(resolveSystemLanguageTag())
     }
 
-    var loaded by rememberSaveable(reminderId, templateId) {
-        mutableStateOf(!isEditMode && templateId == null)
+    var loaded by rememberSaveable(stateKey) {
+        mutableStateOf(!isEditMode && templateId == null && copyFromId <= 0L)
     }
-    var reminderUid by rememberSaveable(reminderId, templateId) {
+    var reminderUid by rememberSaveable(stateKey) {
         mutableStateOf(UUID.randomUUID().toString())
     }
-    var title by rememberSaveable(reminderId, templateId) { mutableStateOf("") }
-    var amountInput by rememberSaveable(reminderId, templateId) { mutableStateOf("") }
-    var currencyCode by rememberSaveable(reminderId, templateId) { mutableStateOf(defaultCurrencyCode) }
-    var paymentTypeName by rememberSaveable(reminderId, templateId) { mutableStateOf(PaymentType.MANUAL.name) }
-    var categoryUid by rememberSaveable(reminderId, templateId) { mutableStateOf(BuiltInCategory.OTHER.uid) }
-    var badgeIconKey by rememberSaveable(reminderId, templateId) { mutableStateOf<String?>(null) }
-    var badgeText by rememberSaveable(reminderId, templateId) { mutableStateOf<String?>(null) }
-    var badgeColorArgb by rememberSaveable(reminderId, templateId) {
+    var title by rememberSaveable(stateKey) { mutableStateOf("") }
+    var amountInput by rememberSaveable(stateKey) { mutableStateOf("") }
+    var currencyCode by rememberSaveable(stateKey) { mutableStateOf(defaultCurrencyCode) }
+    var paymentTypeName by rememberSaveable(stateKey) { mutableStateOf(PaymentType.MANUAL.name) }
+    var categoryUid by rememberSaveable(stateKey) { mutableStateOf(BuiltInCategory.OTHER.uid) }
+    var badgeIconKey by rememberSaveable(stateKey) { mutableStateOf<String?>(null) }
+    var badgeText by rememberSaveable(stateKey) { mutableStateOf<String?>(null) }
+    var badgeColorArgb by rememberSaveable(stateKey) {
         mutableLongStateOf(BuiltInCategory.OTHER.colorArgb)
     }
-    var hasCustomBadgeColor by rememberSaveable(reminderId, templateId) { mutableStateOf(false) }
-    var isArchived by rememberSaveable(reminderId, templateId) { mutableStateOf(false) }
-    var isVariableAmount by rememberSaveable(reminderId, templateId) { mutableStateOf(false) }
-    var serviceLink by rememberSaveable(reminderId, templateId) { mutableStateOf("") }
-    var linkedAppPackage by rememberSaveable(reminderId, templateId) { mutableStateOf("") }
-    var dueDateEpochDay by rememberSaveable(reminderId, templateId) {
+    var hasCustomBadgeColor by rememberSaveable(stateKey) { mutableStateOf(false) }
+    var isArchived by rememberSaveable(stateKey) { mutableStateOf(false) }
+    var isVariableAmount by rememberSaveable(stateKey) { mutableStateOf(false) }
+    var serviceLink by rememberSaveable(stateKey) { mutableStateOf("") }
+    var linkedAppPackage by rememberSaveable(stateKey) { mutableStateOf("") }
+    var dueDateEpochDay by rememberSaveable(stateKey) {
         mutableStateOf(LocalDate.now().toEpochDay())
     }
-    var notifyHour by rememberSaveable(reminderId, templateId) {
+    var notifyHour by rememberSaveable(stateKey) {
         mutableIntStateOf(defaultNotifyHour.coerceIn(0, 23))
     }
-    var notifyMinute by rememberSaveable(reminderId, templateId) {
+    var notifyMinute by rememberSaveable(stateKey) {
         mutableIntStateOf(defaultNotifyMinute.coerceIn(0, 59))
     }
-    var recurrenceName by rememberSaveable(reminderId, templateId) {
+    var recurrenceName by rememberSaveable(stateKey) {
         mutableStateOf(RecurrenceType.MONTHLY.name)
     }
-    var recurrenceIntervalCount by rememberSaveable(reminderId, templateId) {
+    var recurrenceIntervalCount by rememberSaveable(stateKey) {
         mutableIntStateOf(3)
     }
-    var recurrenceIntervalUnitName by rememberSaveable(reminderId, templateId) {
+    var recurrenceIntervalUnitName by rememberSaveable(stateKey) {
         mutableStateOf(PeriodUnit.MONTHS.name)
     }
-    var installmentTotalInput by rememberSaveable(reminderId, templateId) { mutableStateOf("6") }
-    var installmentPaidInput by rememberSaveable(reminderId, templateId) { mutableStateOf("") }
-    var selectedDaysCsv by rememberSaveable(reminderId, templateId) {
+    var installmentTotalInput by rememberSaveable(stateKey) { mutableStateOf("6") }
+    var installmentPaidInput by rememberSaveable(stateKey) { mutableStateOf("") }
+    var selectedDaysCsv by rememberSaveable(stateKey) {
         mutableStateOf(ReminderConstants.DEFAULT_REMIND_DAYS.joinToString(","))
     }
-    var note by rememberSaveable(reminderId, templateId) { mutableStateOf("") }
-    var createdAtMillis by rememberSaveable(reminderId, templateId) { mutableStateOf(0L) }
+    var note by rememberSaveable(stateKey) { mutableStateOf("") }
+    var createdAtMillis by rememberSaveable(stateKey) { mutableStateOf(0L) }
 
     var showTitleError by remember { mutableStateOf(false) }
     var showAmountError by remember { mutableStateOf(false) }
@@ -199,12 +209,23 @@ fun ReminderEditScreen(
     var showAppPicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    LaunchedEffect(reminderId, templateId) {
+    LaunchedEffect(reminderId, templateId, copyFromId) {
         if (!loaded) {
-            if (isEditMode) {
-                val existing = loadReminder(reminderId)
+            if (isEditMode || copyFromId > 0L) {
+                val sourceId = if (isEditMode) reminderId else copyFromId
+                val existing = loadReminder(sourceId)
                 if (existing != null) {
-                    reminderUid = existing.uid
+                    if (isEditMode) {
+                        reminderUid = existing.uid
+                        isArchived = existing.isArchived
+                        installmentPaidInput = existing.installmentPaid?.takeIf { it > 0 }?.toString().orEmpty()
+                        createdAtMillis = existing.createdAtEpochMillis
+                    } else {
+                        reminderUid = UUID.randomUUID().toString()
+                        isArchived = false
+                        installmentPaidInput = ""
+                        createdAtMillis = 0L
+                    }
                     title = existing.title
                     currencyCode = existing.currencyCode
                     amountInput = MoneyFormat.minorToEditableInput(existing.amountMinor, existing.currencyCode)
@@ -214,7 +235,6 @@ fun ReminderEditScreen(
                     badgeText = existing.badgeText
                     badgeColorArgb = existing.badgeColorArgb
                     hasCustomBadgeColor = true
-                    isArchived = existing.isArchived
                     isVariableAmount = existing.isVariableAmount
                     serviceLink = existing.serviceLink
                     linkedAppPackage = existing.linkedAppPackage
@@ -225,10 +245,8 @@ fun ReminderEditScreen(
                     recurrenceIntervalCount = existing.recurrenceIntervalCount.coerceIn(1, 365)
                     recurrenceIntervalUnitName = existing.recurrenceIntervalUnit.name
                     installmentTotalInput = existing.installmentTotal?.takeIf { it >= 2 }?.toString() ?: "6"
-                    installmentPaidInput = existing.installmentPaid?.takeIf { it > 0 }?.toString().orEmpty()
                     selectedDaysCsv = existing.remindDaysBefore.joinToString(",")
                     note = existing.note
-                    createdAtMillis = existing.createdAtEpochMillis
                 }
             } else if (!templateId.isNullOrBlank()) {
                 val tpl = PaymentTemplateCatalog.findById(context, templateId)
@@ -347,6 +365,7 @@ fun ReminderEditScreen(
         modifier = modifier,
         actions = {
             if (isEditMode) {
+                var menuExpanded by remember { mutableStateOf(false) }
                 Spacer(modifier = Modifier.width(8.dp))
                 CircularGlassIconButton(
                     icon = Icons.Rounded.Delete,
@@ -355,6 +374,53 @@ fun ReminderEditScreen(
                     contentDescription = stringResource(R.string.action_delete),
                     tint = MaterialTheme.colorScheme.error
                 )
+                Spacer(modifier = Modifier.width(8.dp))
+                Box {
+                    CircularGlassIconButton(
+                        icon = Icons.Rounded.MoreVert,
+                        liquidGlassLevel = liquidGlassLevel,
+                        onClick = { menuExpanded = true },
+                        contentDescription = stringResource(R.string.action_more_options)
+                    )
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_create_from_existing)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onCreateFromThis(reminderId)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (isArchived) R.string.action_unarchive
+                                        else R.string.action_archive
+                                    )
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (isArchived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onToggleArchive(reminderId, !isArchived)
+                            }
+                        )
+                    }
+                }
             }
         },
         bottomBar = {
@@ -849,11 +915,7 @@ fun ReminderEditScreen(
                             color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                         ) {
                             Text(
-                                text = recurrenceDisplayLabel(
-                                    recurrence = recurrence,
-                                    intervalCount = recurrenceIntervalCount,
-                                    intervalUnit = recurrenceIntervalUnit
-                                ),
+                                text = recurrenceLabel(recurrence),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,

@@ -2,6 +2,7 @@
     <string name="app_name">PayPing</string>
 
     <!-- Navigation -->
+    <string name="nav_home">Главная</string>
     <string name="nav_reminders">Списания</string>
     <string name="nav_history">История</string>
     <string name="nav_settings">Настройки</string>
@@ -349,7 +350,7 @@
     <string name="history_edit_confirm_title">Подтвердить изменения?</string>
     <string name="history_edit_confirm_body">Обновить «%1$s»?\nСумма: %2$s → %3$s\nОплата: %4$s → %5$s</string>
 
-    <string name="recurrence_period">На период</string>
+    <string name="recurrence_period">Период</string>
     <string name="recurrence_period_hint">Например: 1 мес., 3 мес., 6 мес. или год</string>
     <string name="field_period_duration_label">Длительность периода</string>
     <string name="period_picker_title">Длительность периода</string>
@@ -373,4 +374,26 @@
     <string name="dialog_complete_period_title">Подтвердить оплату и срок</string>
     <string name="dialog_complete_period_next_label">Срок следующего периода</string>
     <string name="dialog_complete_amount_label">Оплаченная сумма</string>
+
+    <!-- Home & Calendar -->
+    <string name="home_calendar_title">Календарь</string>
+    <string name="home_calendar_today">Сегодня</string>
+    <string name="home_day_payments_title">Списания на %1$s</string>
+    <string name="home_day_empty">На этот день списаний нет</string>
+    <string name="status_overdue">Просрочено</string>
+    <string name="status_today">Сегодня</string>
+    <string name="status_upcoming_days">Через %1$d д.</string>
+
+    <!-- Archive & Actions -->
+    <string name="reminders_tab_active">Активные</string>
+    <string name="reminders_tab_archive">Архив</string>
+    <string name="reminders_archive_empty_title">Архив пуст</string>
+    <string name="reminders_archive_empty_subtitle">Архивные списания хранятся здесь без уведомлений и не учитываются в ближайших суммах.</string>
+    <string name="action_more_options">Ещё</string>
+    <string name="action_archive">В архив</string>
+    <string name="action_unarchive">Убрать из архива</string>
+    <string name="action_create_from_existing">Создать</string>
+    <string name="badge_archived">В архиве</string>
+    <string name="snackbar_archived">%1$s перенесено в архив</string>
+    <string name="snackbar_unarchived">%1$s возвращено из архива</string>
 </resources>

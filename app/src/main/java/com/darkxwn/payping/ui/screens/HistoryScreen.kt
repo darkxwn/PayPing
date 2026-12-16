@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Schedule
@@ -78,11 +77,11 @@ import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
+import com.darkxwn.payping.ui.components.RecurrenceAndDurationBadge
 import com.darkxwn.payping.ui.components.formatDateTimeMillis
 import com.darkxwn.payping.ui.components.formatLocalDate
 import com.darkxwn.payping.ui.components.legibleCategoryAccentColor
 import com.darkxwn.payping.ui.components.paymentTypeLabel
-import com.darkxwn.payping.ui.components.recurrenceDisplayLabel
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
 import java.time.Instant
 import java.time.LocalDate
@@ -469,13 +468,10 @@ private fun HistoryCard(
                                 formatLocalDate(item.dueDate, language)
                             )
                         )
-                        HistoryMetaBadge(
-                            icon = Icons.Rounded.EventRepeat,
-                            text = recurrenceDisplayLabel(
-                                recurrence = item.recurrence,
-                                intervalCount = item.recurrenceIntervalCount,
-                                intervalUnit = item.recurrenceIntervalUnit
-                            )
+                        RecurrenceAndDurationBadge(
+                            recurrence = item.recurrence,
+                            intervalCount = item.recurrenceIntervalCount,
+                            intervalUnit = item.recurrenceIntervalUnit
                         )
                     }
                     HistoryMetaBadge(

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -77,6 +78,7 @@ import com.darkxwn.payping.ui.screens.AboutScreen
 import com.darkxwn.payping.ui.screens.CategoriesScreen
 import com.darkxwn.payping.ui.screens.DisclaimerScreen
 import com.darkxwn.payping.ui.screens.HistoryScreen
+import com.darkxwn.payping.ui.screens.HomeScreen
 import com.darkxwn.payping.ui.screens.NotificationRulesScreen
 import com.darkxwn.payping.ui.screens.ReminderDetailScreen
 import com.darkxwn.payping.ui.screens.ReminderEditScreen
@@ -97,6 +99,7 @@ private sealed class TopTab(
     val labelRes: Int,
     val icon: ImageVector
 ) {
+    data object Home : TopTab("home", R.string.nav_home, Icons.Rounded.Home)
     data object Reminders : TopTab("reminders", R.string.nav_reminders, Icons.Rounded.Payments)
     data object History : TopTab("history", R.string.nav_history, Icons.Rounded.History)
     data object Settings : TopTab("settings", R.string.nav_settings, Icons.Rounded.Settings)
@@ -111,13 +114,27 @@ private object DetailRoute {
 private object EditorRoute {
     const val ARG_ID = "reminderId"
     const val ARG_TEMPLATE_ID = "templateId"
-    const val PATTERN = "editor/{$ARG_ID}?$ARG_TEMPLATE_ID={$ARG_TEMPLATE_ID}"
-    fun create(reminderId: Long = -1L, templateId: String? = null): String =
-        if (templateId.isNullOrBlank()) {
-            "editor/$reminderId"
-        } else {
-            "editor/$reminderId?$ARG_TEMPLATE_ID=${Uri.encode(templateId)}"
+    const val ARG_COPY_FROM_ID = "copyFromId"
+    const val PATTERN = "editor/{$ARG_ID}?$ARG_TEMPLATE_ID={$ARG_TEMPLATE_ID}&$ARG_COPY_FROM_ID={$ARG_COPY_FROM_ID}"
+    fun create(
+        reminderId: Long = -1L,
+        templateId: String? = null,
+        copyFromId: Long = -1L
+    ): String = buildString {
+        append("editor/$reminderId")
+        val params = buildList {
+            if (!templateId.isNullOrBlank()) {
+                add("$ARG_TEMPLATE_ID=${Uri.encode(templateId)}")
+            }
+            if (copyFromId > 0L) {
+                add("$ARG_COPY_FROM_ID=$copyFromId")
+            }
         }
+        if (params.isNotEmpty()) {
+            append("?")
+            append(params.joinToString("&"))
+        }
+    }
 }
 
 private object SettingsRoutes {
@@ -216,6 +233,12 @@ fun PayPingAppScreen(
                         )
                     }
                 }
+                is UiFeedbackEvent.Archived -> {
+                    context.getString(
+                        if (event.archived) R.string.snackbar_archived else R.string.snackbar_unarchived,
+                        event.title
+                    )
+                }
                 UiFeedbackEvent.ExportSuccess -> context.getString(R.string.snackbar_export_success)
                 UiFeedbackEvent.ExportError -> context.getString(R.string.snackbar_export_error)
                 is UiFeedbackEvent.ImportSuccess -> context.getString(
@@ -251,7 +274,7 @@ fun PayPingAppScreen(
         }
     }
 
-    val tabs = remember { listOf(TopTab.Reminders, TopTab.History, TopTab.Settings) }
+    val tabs = remember { listOf(TopTab.Home, TopTab.Reminders, TopTab.History, TopTab.Settings) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val showBottomBar = tabs.any { tab ->
@@ -294,11 +317,11 @@ fun PayPingAppScreen(
                     ) {
                         NavHost(
                             navController = navController,
-                            startDestination = TopTab.Reminders.route,
+                            startDestination = TopTab.Home.route,
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            composable(TopTab.Reminders.route) {
-                                RemindersScreen(
+                            composable(TopTab.Home.route) {
+                                HomeScreen(
                                     uiState = uiState,
                                     hasNotificationPermission = hasNotificationPermission,
                                     availableUpdate = updateState.selectedRelease?.takeIf { !updateState.isBannerDismissed },
@@ -309,6 +332,16 @@ fun PayPingAppScreen(
                                     onDismissUpdateBanner = {
                                         viewModel.dismissUpdateBanner()
                                     },
+                                    onReminderClick = { id ->
+                                        navController.navigate(DetailRoute.create(id))
+                                    },
+                                    bottomBarClearance = floatingClearance
+                                )
+                            }
+
+                            composable(TopTab.Reminders.route) {
+                                RemindersScreen(
+                                    uiState = uiState,
                                     onAddClick = {
                                         navController.navigate(EditorRoute.create(-1L))
                                     },
@@ -320,6 +353,9 @@ fun PayPingAppScreen(
                                     },
                                     onMarkDoneClick = { id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit ->
                                         viewModel.markDone(id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit)
+                                    },
+                                    onUnarchiveClick = { id ->
+                                        viewModel.setReminderArchived(id, archived = false)
                                     },
                                     bottomBarClearance = floatingClearance
                                 )
@@ -481,13 +517,20 @@ fun PayPingAppScreen(
                                 val reminderId = entry.arguments?.getLong(DetailRoute.ARG_ID) ?: -1L
                                 ReminderDetailScreen(
                                     reminderId = reminderId,
-                                    liveReminder = uiState.reminders.firstOrNull { it.id == reminderId },
+                                    liveReminder = uiState.reminders.firstOrNull { it.id == reminderId }
+                                        ?: uiState.archivedReminders.firstOrNull { it.id == reminderId },
                                     customCategories = uiState.customCategories,
                                     language = settings.language,
                                     liquidGlassLevel = settings.liquidGlassLevel,
                                     loadReminder = { id -> viewModel.loadReminder(id) },
                                     onEditClick = { id ->
                                         navController.navigate(EditorRoute.create(id))
+                                    },
+                                    onCreateCopyClick = { id ->
+                                        navController.navigate(EditorRoute.create(copyFromId = id))
+                                    },
+                                    onToggleArchiveClick = { id, archived ->
+                                        viewModel.setReminderArchived(id, archived)
                                     },
                                     onMarkDoneClick = { id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit ->
                                         viewModel.markDone(id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit)
@@ -504,14 +547,20 @@ fun PayPingAppScreen(
                                         type = NavType.StringType
                                         nullable = true
                                         defaultValue = null
+                                    },
+                                    navArgument(EditorRoute.ARG_COPY_FROM_ID) {
+                                        type = NavType.LongType
+                                        defaultValue = -1L
                                     }
                                 )
                             ) { entry ->
                                 val reminderId = entry.arguments?.getLong(EditorRoute.ARG_ID) ?: -1L
                                 val templateId = entry.arguments?.getString(EditorRoute.ARG_TEMPLATE_ID)
+                                val copyFromId = entry.arguments?.getLong(EditorRoute.ARG_COPY_FROM_ID) ?: -1L
                                 ReminderEditScreen(
                                     reminderId = reminderId,
                                     templateId = templateId,
+                                    copyFromId = copyFromId,
                                     defaultCurrencyCode = settings.defaultCurrencyCode,
                                     language = settings.language,
                                     loadReminder = { id -> viewModel.loadReminder(id) },
@@ -522,7 +571,21 @@ fun PayPingAppScreen(
                                     },
                                     onDelete = { id ->
                                         viewModel.deleteReminder(id) {
-                                            navController.popBackStack(TopTab.Reminders.route, inclusive = false)
+                                            val popped = navController.popBackStack(DetailRoute.PATTERN, inclusive = true)
+                                            if (!popped) {
+                                                navController.popBackStack()
+                                            }
+                                        }
+                                    },
+                                    onCreateFromThis = { id ->
+                                        navController.navigate(EditorRoute.create(copyFromId = id))
+                                    },
+                                    onToggleArchive = { id, archived ->
+                                        viewModel.setReminderArchived(id, archived) {
+                                            val popped = navController.popBackStack(DetailRoute.PATTERN, inclusive = true)
+                                            if (!popped) {
+                                                navController.popBackStack()
+                                            }
                                         }
                                     },
                                     onNavigateBack = { navController.popBackStack() },
@@ -666,7 +729,7 @@ private fun FloatingLiquidBottomBar(
                         .background(indicatorBg)
                         .semantics { selected = isSelected }
                         .clickable(role = Role.Tab) { onSelectTab(tab) }
-                        .padding(horizontal = 6.dp, vertical = 7.dp),
+                        .padding(horizontal = 4.dp, vertical = 7.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(

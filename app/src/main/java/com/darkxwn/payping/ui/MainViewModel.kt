@@ -57,6 +57,7 @@ data class MainUiState(
     val today: LocalDate = LocalDate.now(),
     val settings: AppSettings = AppSettings(),
     val reminders: List<PaymentReminder> = emptyList(),
+    val archivedReminders: List<PaymentReminder> = emptyList(),
     val groupedReminders: GroupedReminders = GroupedReminders(
         overdue = emptyList(),
         today = emptyList(),
@@ -76,6 +77,7 @@ data class MainUiState(
 
 sealed interface UiFeedbackEvent {
     data class MarkedDone(val result: MarkDoneResult) : UiFeedbackEvent
+    data class Archived(val title: String, val archived: Boolean) : UiFeedbackEvent
     data object ExportSuccess : UiFeedbackEvent
     data object ExportError : UiFeedbackEvent
     data class ImportSuccess(val summary: ImportSummary) : UiFeedbackEvent
@@ -147,14 +149,17 @@ class PayPingViewModel(
             }
             applyReleaseFilter(_updateState.value.allReleases, loadedSettings.includePreReleases)
         },
-        paymentRepository.reminders,
+        combine(paymentRepository.reminders, paymentRepository.archivedReminders) { active, archived ->
+            active to archived
+        },
         paymentRepository.history,
         paymentRepository.categories
-    ) { today, settings, reminders, history, categories ->
+    ) { today, settings, (reminders, archivedReminders), history, categories ->
         MainUiState(
             today = today,
             settings = settings,
             reminders = reminders,
+            archivedReminders = archivedReminders,
             groupedReminders = ReminderPlanner.groupReminders(reminders, today),
             summary = ReminderPlanner.calculateSummary(
                 reminders = reminders,
@@ -254,6 +259,16 @@ class PayPingViewModel(
         viewModelScope.launch {
             paymentRepository.deleteReminder(id)
             onDeleted()
+        }
+    }
+
+    fun setReminderArchived(id: Long, archived: Boolean, onCompleted: () -> Unit = {}) {
+        viewModelScope.launch {
+            val title = paymentRepository.setReminderArchived(id, archived)
+            if (title != null) {
+                _events.emit(UiFeedbackEvent.Archived(title, archived))
+            }
+            onCompleted()
         }
     }
 

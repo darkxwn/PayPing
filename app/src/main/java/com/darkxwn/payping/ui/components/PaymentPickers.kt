@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -51,6 +52,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
@@ -1293,12 +1295,14 @@ private fun PeriodDurationSelector(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConfirmDonePaymentDialog(
     reminder: PaymentReminder,
     onDismiss: () -> Unit,
     onConfirm: (amountMinor: Long, periodCount: Int?, periodUnit: PeriodUnit?) -> Unit
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isPeriodRecurrence = reminder.recurrence == RecurrenceType.PERIOD
     val currencySymbol = remember(reminder.currencyCode) {
         CurrencyOption.symbolFor(reminder.currencyCode)
@@ -1319,113 +1323,164 @@ fun ConfirmDonePaymentDialog(
     var selectedUnit by remember(reminder.id) { mutableStateOf(reminder.recurrenceIntervalUnit) }
     val parsedCount = countInput.toIntOrNull()?.takeIf { it in 1..365 }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(
-                    if (isPeriodRecurrence) R.string.dialog_complete_period_title
-                    else R.string.dialog_variable_amount_title
-                ),
-                fontWeight = FontWeight.SemiBold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = reminder.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                PaymentBadgeAvatar(
+                    title = reminder.title,
+                    badgeIconKey = reminder.badgeIconKey,
+                    badgeText = reminder.badgeText,
+                    badgeColorArgb = reminder.badgeColorArgb,
+                    size = 44.dp
                 )
-
-                if (isPeriodRecurrence) {
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.dialog_complete_period_next_label),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = stringResource(
+                            if (isPeriodRecurrence) R.string.dialog_complete_period_title
+                            else R.string.dialog_variable_amount_title
+                        ),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
                     )
-                    PeriodDurationSelector(
-                        countInput = countInput,
-                        onCountInputChange = { countInput = it },
-                        selectedUnit = selectedUnit,
-                        onSelectUnit = { selectedUnit = it },
-                        parsedCount = parsedCount
+                    Text(
+                        text = reminder.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
 
-                OutlinedTextField(
-                    value = amountInput,
-                    onValueChange = {
-                        amountInput = it
-                        if (showAmountError) showAmountError = false
-                    },
-                    label = {
-                        Text(
-                            stringResource(
-                                if (isPeriodRecurrence) R.string.dialog_complete_amount_label
-                                else R.string.field_amount_label
-                            )
+            OutlinedTextField(
+                value = amountInput,
+                onValueChange = {
+                    amountInput = it
+                    if (showAmountError) showAmountError = false
+                },
+                label = {
+                    Text(
+                        stringResource(
+                            if (isPeriodRecurrence) R.string.dialog_complete_amount_label
+                            else R.string.field_amount_label
                         )
-                    },
-                    placeholder = { Text(stringResource(R.string.field_amount_placeholder)) },
-                    trailingIcon = {
+                    )
+                },
+                placeholder = { Text(stringResource(R.string.field_amount_placeholder)) },
+                trailingIcon = {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.padding(end = 8.dp)
+                    ) {
                         Text(
                             text = currencySymbol,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(end = 12.dp)
-                        )
-                    },
-                    isError = showAmountError,
-                    supportingText = if (showAmountError) {
-                        { Text(stringResource(R.string.error_amount_invalid)) }
-                    } else null,
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal,
-                        imeAction = ImeAction.Done
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val parsedAmount = MoneyFormat.parseAmountToMinor(
-                        raw = amountInput,
-                        currencyCode = reminder.currencyCode,
-                        allowZero = false
-                    )
-                    if (parsedAmount == null || parsedAmount <= 0L) {
-                        showAmountError = true
-                    } else if (!isPeriodRecurrence || parsedCount != null) {
-                        onConfirm(
-                            parsedAmount,
-                            if (isPeriodRecurrence) parsedCount else null,
-                            if (isPeriodRecurrence) selectedUnit else null
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
                 },
-                enabled = !isPeriodRecurrence || parsedCount != null
-            ) {
-                Text(stringResource(R.string.action_mark_done))
+                isError = showAmountError,
+                supportingText = if (showAmountError) {
+                    { Text(stringResource(R.string.error_amount_invalid)) }
+                } else null,
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal,
+                    imeAction = ImeAction.Done
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (isPeriodRecurrence) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dialog_complete_period_next_label),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        PeriodDurationSelector(
+                            countInput = countInput,
+                            onCountInputChange = { countInput = it },
+                            selectedUnit = selectedUnit,
+                            onSelectUnit = { selectedUnit = it },
+                            parsedCount = parsedCount
+                        )
+                    }
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+                Button(
+                    onClick = {
+                        val parsedAmount = MoneyFormat.parseAmountToMinor(
+                            raw = amountInput,
+                            currencyCode = reminder.currencyCode,
+                            allowZero = false
+                        )
+                        if (parsedAmount == null || parsedAmount <= 0L) {
+                            showAmountError = true
+                        } else if (!isPeriodRecurrence || parsedCount != null) {
+                            onConfirm(
+                                parsedAmount,
+                                if (isPeriodRecurrence) parsedCount else null,
+                                if (isPeriodRecurrence) selectedUnit else null
+                            )
+                        }
+                    },
+                    enabled = !isPeriodRecurrence || parsedCount != null,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_mark_done),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -2,6 +2,7 @@
     <string name="app_name">PayPing</string>
 
     <!-- Navigation -->
+    <string name="nav_home">Home</string>
     <string name="nav_reminders">Payments</string>
     <string name="nav_history">History</string>
     <string name="nav_settings">Settings</string>
@@ -349,7 +350,7 @@
     <string name="history_edit_confirm_title">Confirm changes?</string>
     <string name="history_edit_confirm_body">Update «%1$s»?\nAmount: %2$s → %3$s\nPaid: %4$s → %5$s</string>
 
-    <string name="recurrence_period">For a period</string>
+    <string name="recurrence_period">Period</string>
     <string name="recurrence_period_hint">e.g. 1 month, 3 months, 6 months, or 1 year</string>
     <string name="field_period_duration_label">Period duration</string>
     <string name="period_picker_title">Period duration</string>
@@ -373,4 +374,26 @@
     <string name="dialog_complete_period_title">Confirm payment &amp; period</string>
     <string name="dialog_complete_period_next_label">Renew for period</string>
     <string name="dialog_complete_amount_label">Amount paid</string>
+
+    <!-- Home & Calendar -->
+    <string name="home_calendar_title">Calendar</string>
+    <string name="home_calendar_today">Today</string>
+    <string name="home_day_payments_title">Payments on %1$s</string>
+    <string name="home_day_empty">No payments scheduled for this day</string>
+    <string name="status_overdue">Overdue</string>
+    <string name="status_today">Today</string>
+    <string name="status_upcoming_days">In %1$d d</string>
+
+    <!-- Archive & Actions -->
+    <string name="reminders_tab_active">Active</string>
+    <string name="reminders_tab_archive">Archive</string>
+    <string name="reminders_archive_empty_title">Archive is empty</string>
+    <string name="reminders_archive_empty_subtitle">Archived payments are stored here without notifications and excluded from upcoming totals.</string>
+    <string name="action_more_options">More actions</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_unarchive">Unarchive</string>
+    <string name="action_create_from_existing">Create</string>
+    <string name="badge_archived">Archived</string>
+    <string name="snackbar_archived">%1$s moved to archive</string>
+    <string name="snackbar_unarchived">%1$s restored from archive</string>
 </resources>

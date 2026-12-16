@@ -36,6 +36,9 @@ interface PaymentReminderDao {
     @Query("SELECT * FROM payment_reminders WHERE isArchived = 0 ORDER BY dueDateEpochDay ASC, notifyHour ASC, notifyMinute ASC")
     fun observeAll(): Flow<List<PaymentReminderEntity>>
 
+    @Query("SELECT * FROM payment_reminders WHERE isArchived = 1 ORDER BY updatedAtEpochMillis DESC, id DESC")
+    fun observeArchived(): Flow<List<PaymentReminderEntity>>
+
     @Query("SELECT * FROM payment_reminders WHERE isArchived = 0 ORDER BY dueDateEpochDay ASC, notifyHour ASC, notifyMinute ASC")
     suspend fun getAll(): List<PaymentReminderEntity>
 
