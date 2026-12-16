@@ -6,6 +6,7 @@ import android.content.Intent
 import com.darkxwn.payping.PayPingApp
 import com.darkxwn.payping.domain.logic.NotificationScheduleCalculator
 import com.darkxwn.payping.domain.logic.toNotificationTimingPolicy
+import com.darkxwn.payping.domain.model.QuietHoursBehavior
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,7 +31,13 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                     val zone = ZoneId.systemDefault()
                     val now = ZonedDateTime.now(zone)
                     if (NotificationScheduleCalculator.isWithinQuietHours(now, policy)) {
-                        val deferred = NotificationScheduleCalculator.adjustForQuietHours(now, policy, zone)
+                        // When an alarm already fired inside quiet hours, always defer forward
+                        // to the end of quiet hours so we never reschedule into the past.
+                        val deferred = NotificationScheduleCalculator.adjustForQuietHours(
+                            zdt = now,
+                            policy = policy.copy(quietHoursBehavior = QuietHoursBehavior.AFTER),
+                            zoneId = zone
+                        )
                         app.container.alarmScheduler.scheduleExactTrigger(
                             reminderId = reminder.id,
                             daysBefore = daysBefore,

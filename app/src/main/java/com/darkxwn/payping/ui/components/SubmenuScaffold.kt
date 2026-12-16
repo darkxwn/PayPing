@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -54,6 +55,7 @@ fun PayPingSubmenuScreen(
     val hazeState = rememberHazeState()
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val backgroundColor = MaterialTheme.colorScheme.background
 
     CompositionLocalProvider(
@@ -70,14 +72,15 @@ fun PayPingSubmenuScreen(
                     .fillMaxSize()
                     .hazeSource(state = hazeState)
                     .background(backgroundColor)
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
                         top = statusTop + 68.dp,
-                        bottom = navBottom + if (bottomBar != null) 96.dp else 24.dp
-                    )
-                    .let { base -> if (bottomBar == null) base.imePadding() else base },
+                        bottom = (if (imeBottom > 0.dp) 0.dp else navBottom) +
+                            if (bottomBar != null) 96.dp else 24.dp
+                    ),
                 content = content
             )
 

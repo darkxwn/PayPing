@@ -17,6 +17,8 @@ import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PaymentType
+import com.darkxwn.payping.domain.model.PeriodUnit
+import com.darkxwn.payping.domain.model.RecurrenceType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -139,7 +141,9 @@ class PaymentRepository(
 
     suspend fun markReminderDone(
         id: Long,
-        overrideAmountMinor: Long? = null
+        overrideAmountMinor: Long? = null,
+        overridePeriodCount: Int? = null,
+        overridePeriodUnit: PeriodUnit? = null
     ): MarkDoneResult? {
         val now = System.currentTimeMillis()
         var previousReminder: PaymentReminder? = null
@@ -151,6 +155,16 @@ class PaymentRepository(
             val domain = entity.toDomain()
             previousReminder = domain
             val resolvedAmountMinor = overrideAmountMinor?.takeIf { it > 0L } ?: domain.amountMinor
+            val effectiveIntervalCount = if (domain.recurrence == RecurrenceType.PERIOD) {
+                overridePeriodCount?.takeIf { it in 1..365 } ?: domain.recurrenceIntervalCount
+            } else {
+                domain.recurrenceIntervalCount
+            }
+            val effectiveIntervalUnit = if (domain.recurrence == RecurrenceType.PERIOD) {
+                overridePeriodUnit ?: domain.recurrenceIntervalUnit
+            } else {
+                domain.recurrenceIntervalUnit
+            }
             val totalInstallments = domain.installmentTotal?.takeIf { it >= 2 }
             val isInstallment = domain.paymentType == PaymentType.INSTALLMENT && totalInstallments != null
             val nextInstallmentPaid = if (isInstallment) {
@@ -170,8 +184,8 @@ class PaymentRepository(
                     currentDueDate = domain.dueDate,
                     recurrence = domain.recurrence,
                     anchorDayOfMonth = domain.anchorDayOfMonth,
-                    intervalCount = domain.recurrenceIntervalCount,
-                    intervalUnit = domain.recurrenceIntervalUnit
+                    intervalCount = effectiveIntervalCount,
+                    intervalUnit = effectiveIntervalUnit
                 )
             }
 
@@ -187,8 +201,8 @@ class PaymentRepository(
                     paidAtEpochMillis = now,
                     note = domain.note,
                     recurrence = domain.recurrence.name,
-                    recurrenceIntervalCount = domain.recurrenceIntervalCount,
-                    recurrenceIntervalUnit = domain.recurrenceIntervalUnit.name,
+                    recurrenceIntervalCount = effectiveIntervalCount,
+                    recurrenceIntervalUnit = effectiveIntervalUnit.name,
                     paymentType = domain.paymentType.name,
                     categoryUid = domain.categoryUid,
                     badgeIconKey = domain.badgeIconKey,
@@ -203,8 +217,21 @@ class PaymentRepository(
 
             val targetDate = nextDueDate
             if (targetDate != null) {
+                val updatedRecurringAmount = if (
+                    !domain.isVariableAmount &&
+                    domain.recurrence == RecurrenceType.PERIOD &&
+                    overrideAmountMinor != null &&
+                    overrideAmountMinor > 0L
+                ) {
+                    overrideAmountMinor
+                } else {
+                    domain.amountMinor
+                }
                 val advanced = domain.copy(
                     dueDate = targetDate,
+                    amountMinor = updatedRecurringAmount,
+                    recurrenceIntervalCount = effectiveIntervalCount,
+                    recurrenceIntervalUnit = effectiveIntervalUnit,
                     installmentPaid = nextInstallmentPaid ?: domain.installmentPaid,
                     updatedAtEpochMillis = now
                 )

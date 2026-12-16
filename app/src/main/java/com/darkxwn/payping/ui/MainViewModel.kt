@@ -29,6 +29,8 @@ import com.darkxwn.payping.domain.model.PaletteStyle
 import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
+import com.darkxwn.payping.domain.model.PeriodUnit
+import com.darkxwn.payping.domain.model.QuietHoursBehavior
 import com.darkxwn.payping.domain.update.AppReleaseInfo
 import com.darkxwn.payping.domain.update.AppVersion
 import com.darkxwn.payping.domain.update.ReleaseSelector
@@ -206,9 +208,19 @@ class PayPingViewModel(
 
     fun canScheduleExactAlarms(): Boolean = alarmScheduler.canScheduleExactAlarms()
 
-    fun markDone(reminderId: Long, overrideAmountMinor: Long? = null) {
+    fun markDone(
+        reminderId: Long,
+        overrideAmountMinor: Long? = null,
+        overridePeriodCount: Int? = null,
+        overridePeriodUnit: PeriodUnit? = null
+    ) {
         viewModelScope.launch {
-            val result = paymentRepository.markReminderDone(reminderId, overrideAmountMinor)
+            val result = paymentRepository.markReminderDone(
+                id = reminderId,
+                overrideAmountMinor = overrideAmountMinor,
+                overridePeriodCount = overridePeriodCount,
+                overridePeriodUnit = overridePeriodUnit
+            )
             if (result != null) {
                 _events.emit(UiFeedbackEvent.MarkedDone(result))
             }
@@ -388,6 +400,13 @@ class PayPingViewModel(
     fun setQuietHoursRange(startHour: Int, startMinute: Int, endHour: Int, endMinute: Int) {
         viewModelScope.launch {
             settingsRepository.setQuietHoursRange(startHour, startMinute, endHour, endMinute)
+            paymentRepository.rescheduleAllReminders()
+        }
+    }
+
+    fun setQuietHoursBehavior(behavior: QuietHoursBehavior) {
+        viewModelScope.launch {
+            settingsRepository.setQuietHoursBehavior(behavior)
             paymentRepository.rescheduleAllReminders()
         }
     }

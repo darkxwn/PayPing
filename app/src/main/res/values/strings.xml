@@ -270,6 +270,11 @@
     <string name="notification_quiet_hours_desc">Reminders in this window are postponed until it ends</string>
     <string name="notification_quiet_from">From</string>
     <string name="notification_quiet_to">Until</string>
+    <string name="notification_quiet_behavior_label">When reminder falls in quiet hours</string>
+    <string name="notification_quiet_before">Before</string>
+    <string name="notification_quiet_after">After</string>
+    <string name="notification_quiet_before_hint">Delivers right before quiet hours begin (at %1$s)</string>
+    <string name="notification_quiet_after_hint">Postponed until quiet hours end (at %1$s)</string>
 
     <string name="settings_security">Security</string>
     <string name="security_section_lock">App lock</string>
@@ -364,4 +369,8 @@
     <string name="error_installment_total_invalid">Minimum 2 payments</string>
     <string name="error_installment_paid_invalid">Must be from 0 and less than total</string>
     <string name="detail_installment_progress">Progress: %1$d/%2$d</string>
+
+    <string name="dialog_complete_period_title">Confirm payment &amp; period</string>
+    <string name="dialog_complete_period_next_label">Renew for period</string>
+    <string name="dialog_complete_amount_label">Amount paid</string>
 </resources>

@@ -19,6 +19,7 @@ import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.domain.model.PeriodUnit
+import com.darkxwn.payping.domain.model.QuietHoursBehavior
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ReminderConstants
 import com.darkxwn.payping.domain.model.ServiceLinkUtils
@@ -70,6 +71,7 @@ data class BackupSettingsDto(
     val quietHoursStartMinute: Int = 0,
     val quietHoursEndHour: Int = 8,
     val quietHoursEndMinute: Int = 0,
+    val quietHoursBehavior: String? = null,
     val eveningBeforeEnabled: Boolean = false,
     val eveningBeforeHour: Int = 20,
     val eveningBeforeMinute: Int = 0
@@ -197,6 +199,7 @@ object BackupSerializer {
                 quietHoursStartMinute = settings.quietHoursStartMinute.coerceIn(0, 59),
                 quietHoursEndHour = settings.quietHoursEndHour.coerceIn(0, 23),
                 quietHoursEndMinute = settings.quietHoursEndMinute.coerceIn(0, 59),
+                quietHoursBehavior = settings.quietHoursBehavior.name,
                 eveningBeforeEnabled = settings.eveningBeforeEnabled,
                 eveningBeforeHour = settings.eveningBeforeHour.coerceIn(0, 23),
                 eveningBeforeMinute = settings.eveningBeforeMinute.coerceIn(0, 59)
@@ -311,6 +314,9 @@ object BackupSerializer {
                 quietHoursStartMinute = dto.quietHoursStartMinute.coerceIn(0, 59),
                 quietHoursEndHour = dto.quietHoursEndHour.coerceIn(0, 23),
                 quietHoursEndMinute = dto.quietHoursEndMinute.coerceIn(0, 59),
+                quietHoursBehavior = QuietHoursBehavior.entries.firstOrNull {
+                    it.name == dto.quietHoursBehavior
+                } ?: QuietHoursBehavior.AFTER,
                 eveningBeforeEnabled = dto.eveningBeforeEnabled,
                 eveningBeforeHour = dto.eveningBeforeHour.coerceIn(0, 23),
                 eveningBeforeMinute = dto.eveningBeforeMinute.coerceIn(0, 59)

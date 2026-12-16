@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Apps
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -41,10 +39,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,21 +55,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.logic.MoneyFormat
 import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.CategoryCatalog
-import com.darkxwn.payping.domain.model.CurrencyOption
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PaymentType
+import com.darkxwn.payping.domain.model.PeriodUnit
+import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ServiceLinkUtils
 import com.darkxwn.payping.ui.components.CategoryBadgeAvatar
 import com.darkxwn.payping.ui.components.CircularGlassIconButton
+import com.darkxwn.payping.ui.components.ConfirmDonePaymentDialog
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
 import com.darkxwn.payping.ui.components.formatLocalDate
@@ -97,7 +94,7 @@ fun ReminderDetailScreen(
     liquidGlassLevel: LiquidGlassLevel,
     loadReminder: suspend (Long) -> PaymentReminder?,
     onEditClick: (Long) -> Unit,
-    onMarkDoneClick: (Long, Long?) -> Unit,
+    onMarkDoneClick: (Long, Long?, Int?, PeriodUnit?) -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -166,10 +163,10 @@ fun ReminderDetailScreen(
                     onClick = {
                         if (isConfirmingDone) {
                             isConfirmingDone = false
-                            if (reminder.isVariableAmount) {
+                            if (reminder.isVariableAmount || reminder.recurrence == RecurrenceType.PERIOD) {
                                 showVariableDoneDialog = true
                             } else {
-                                onMarkDoneClick(reminder.id, null)
+                                onMarkDoneClick(reminder.id, null, null, null)
                                 onNavigateBack()
                             }
                         } else {
@@ -690,12 +687,12 @@ fun ReminderDetailScreen(
 
     val pendingVariable = reminder?.takeIf { showVariableDoneDialog }
     if (pendingVariable != null) {
-        DetailVariableAmountDialog(
+        ConfirmDonePaymentDialog(
             reminder = pendingVariable,
             onDismiss = { showVariableDoneDialog = false },
-            onConfirm = { amountMinor ->
+            onConfirm = { amountMinor, periodCount, periodUnit ->
                 showVariableDoneDialog = false
-                onMarkDoneClick(pendingVariable.id, amountMinor)
+                onMarkDoneClick(pendingVariable.id, amountMinor, periodCount, periodUnit)
                 onNavigateBack()
             }
         )
@@ -749,77 +746,4 @@ private fun DetailInfoRow(
             color = valueColor
         )
     }
-}
-
-@Composable
-private fun DetailVariableAmountDialog(
-    reminder: PaymentReminder,
-    onDismiss: () -> Unit,
-    onConfirm: (Long) -> Unit
-) {
-    val currencySymbol = remember(reminder.currencyCode) {
-        CurrencyOption.symbolFor(reminder.currencyCode)
-    }
-    var amountInput by remember(reminder.id) {
-        mutableStateOf(
-            if (reminder.amountMinor > 0L) {
-                MoneyFormat.minorToEditableInput(reminder.amountMinor, reminder.currencyCode)
-            } else {
-                ""
-            }
-        )
-    }
-    var hasError by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.dialog_variable_amount_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = reminder.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = amountInput,
-                    onValueChange = {
-                        amountInput = it
-                        hasError = false
-                    },
-                    label = { Text(stringResource(R.string.field_amount_label)) },
-                    placeholder = { Text(stringResource(R.string.field_amount_placeholder)) },
-                    suffix = { Text(currencySymbol) },
-                    isError = hasError,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val parsed = MoneyFormat.parseAmountToMinor(
-                        raw = amountInput,
-                        currencyCode = reminder.currencyCode,
-                        allowZero = false
-                    )
-                    if (parsed == null || parsed <= 0L) {
-                        hasError = true
-                    } else {
-                        onConfirm(parsed)
-                    }
-                }
-            ) {
-                Text(stringResource(R.string.action_mark_done))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        }
-    )
 }

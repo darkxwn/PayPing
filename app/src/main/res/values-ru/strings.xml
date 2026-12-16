@@ -270,6 +270,11 @@
     <string name="notification_quiet_hours_desc">Уведомления в этот период откладываются до его окончания</string>
     <string name="notification_quiet_from">С</string>
     <string name="notification_quiet_to">До</string>
+    <string name="notification_quiet_behavior_label">Если уведомление попадает в тихие часы</string>
+    <string name="notification_quiet_before">Накануне</string>
+    <string name="notification_quiet_after">После</string>
+    <string name="notification_quiet_before_hint">Придёт перед началом тихих часов (в %1$s)</string>
+    <string name="notification_quiet_after_hint">Отложится до окончания тихих часов (в %1$s)</string>
 
     <string name="settings_security">Безопасность</string>
     <string name="security_section_lock">Блокировка входа</string>
@@ -364,4 +369,8 @@
     <string name="error_installment_total_invalid">Минимум 2 платежа</string>
     <string name="error_installment_paid_invalid">От 0 и меньше общего числа</string>
     <string name="detail_installment_progress">Оплачено: %1$d из %2$d</string>
+
+    <string name="dialog_complete_period_title">Подтвердить оплату и срок</string>
+    <string name="dialog_complete_period_next_label">Срок следующего периода</string>
+    <string name="dialog_complete_amount_label">Оплаченная сумма</string>
 </resources>

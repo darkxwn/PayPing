@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.Add
@@ -50,7 +49,6 @@ import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -84,8 +82,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -95,14 +91,15 @@ import com.darkxwn.payping.domain.logic.MoneyFormat
 import com.darkxwn.payping.domain.logic.ReminderSummary
 import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.CategoryCatalog
-import com.darkxwn.payping.domain.model.CurrencyOption
 import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PaymentTemplateCatalog
 import com.darkxwn.payping.domain.model.PaymentType
+import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.update.AppReleaseInfo
 import com.darkxwn.payping.ui.MainUiState
+import com.darkxwn.payping.ui.components.ConfirmDonePaymentDialog
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
 import com.darkxwn.payping.ui.components.formatLocalDate
 import com.darkxwn.payping.ui.components.legibleCategoryAccentColor
@@ -124,7 +121,7 @@ fun RemindersScreen(
     onAddClick: () -> Unit,
     onAddTemplateClick: (String) -> Unit = {},
     onEditClick: (Long) -> Unit,
-    onMarkDoneClick: (Long, Long?) -> Unit,
+    onMarkDoneClick: (Long, Long?, Int?, PeriodUnit?) -> Unit,
     bottomBarClearance: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
@@ -143,10 +140,10 @@ fun RemindersScreen(
     fun handleDoneTap(reminder: PaymentReminder) {
         if (confirmingDoneId == reminder.id) {
             confirmingDoneId = null
-            if (reminder.isVariableAmount) {
+            if (reminder.isVariableAmount || reminder.recurrence == RecurrenceType.PERIOD) {
                 variableDoneReminder = reminder
             } else {
-                onMarkDoneClick(reminder.id, null)
+                onMarkDoneClick(reminder.id, null, null, null)
             }
         } else {
             confirmingDoneId = reminder.id
@@ -419,12 +416,12 @@ fun RemindersScreen(
     }
 
     variableDoneReminder?.let { pending ->
-        VariableAmountDoneDialog(
+        ConfirmDonePaymentDialog(
             reminder = pending,
             onDismiss = { variableDoneReminder = null },
-            onConfirmAmount = { actualMinor ->
+            onConfirm = { actualMinor, periodCount, periodUnit ->
                 variableDoneReminder = null
-                onMarkDoneClick(pending.id, actualMinor)
+                onMarkDoneClick(pending.id, actualMinor, periodCount, periodUnit)
             }
         )
     }
@@ -1051,91 +1048,6 @@ private fun EmptyRemindersState(onAddClick: () -> Unit) {
             }
         }
     }
-}
-
-@Composable
-private fun VariableAmountDoneDialog(
-    reminder: PaymentReminder,
-    onDismiss: () -> Unit,
-    onConfirmAmount: (Long) -> Unit
-) {
-    var amountInput by remember(reminder.id) {
-        mutableStateOf(MoneyFormat.minorToEditableInput(reminder.amountMinor, reminder.currencyCode))
-    }
-    var showError by remember { mutableStateOf(false) }
-    val currencySymbol = CurrencyOption.symbolFor(reminder.currencyCode)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.dialog_variable_amount_title),
-                fontWeight = FontWeight.SemiBold
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = reminder.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                OutlinedTextField(
-                    value = amountInput,
-                    onValueChange = {
-                        amountInput = it
-                        if (showError) showError = false
-                    },
-                    label = { Text(stringResource(R.string.field_amount_label)) },
-                    placeholder = { Text(stringResource(R.string.field_amount_placeholder)) },
-                    trailingIcon = {
-                        Text(
-                            text = currencySymbol,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(end = 12.dp)
-                        )
-                    },
-                    isError = showError,
-                    supportingText = if (showError) {
-                        { Text(stringResource(R.string.error_amount_invalid)) }
-                    } else null,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal,
-                        imeAction = ImeAction.Done
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val parsed = MoneyFormat.parseAmountToMinor(
-                        raw = amountInput,
-                        currencyCode = reminder.currencyCode,
-                        allowZero = false
-                    )
-                    if (parsed != null) {
-                        onConfirmAmount(parsed)
-                    } else {
-                        showError = true
-                    }
-                }
-            ) {
-                Text(stringResource(R.string.action_mark_done))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        }
-    )
 }
 
 @Composable

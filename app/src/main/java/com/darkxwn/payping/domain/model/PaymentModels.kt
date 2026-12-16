@@ -181,6 +181,11 @@ object FontScaleRange {
     fun clamp(percent: Int): Int = percent.coerceIn(MIN_PERCENT, MAX_PERCENT)
 }
 
+enum class QuietHoursBehavior {
+    AFTER,
+    BEFORE
+}
+
 data class AppSettings(
     val language: AppLanguage = AppLanguage.SYSTEM,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
@@ -208,6 +213,7 @@ data class AppSettings(
     val quietHoursStartMinute: Int = 0,
     val quietHoursEndHour: Int = 8,
     val quietHoursEndMinute: Int = 0,
+    val quietHoursBehavior: QuietHoursBehavior = QuietHoursBehavior.AFTER,
     val eveningBeforeEnabled: Boolean = false,
     val eveningBeforeHour: Int = 20,
     val eveningBeforeMinute: Int = 0

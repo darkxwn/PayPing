@@ -318,8 +318,8 @@ fun PayPingAppScreen(
                                     onEditClick = { id ->
                                         navController.navigate(DetailRoute.create(id))
                                     },
-                                    onMarkDoneClick = { id, overrideAmountMinor ->
-                                        viewModel.markDone(id, overrideAmountMinor)
+                                    onMarkDoneClick = { id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit ->
+                                        viewModel.markDone(id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit)
                                     },
                                     bottomBarClearance = floatingClearance
                                 )
@@ -429,6 +429,7 @@ fun PayPingAppScreen(
                                     onQuietHoursRangeChange = { sh, sm, eh, em ->
                                         viewModel.setQuietHoursRange(sh, sm, eh, em)
                                     },
+                                    onQuietHoursBehaviorChange = { viewModel.setQuietHoursBehavior(it) },
                                     onNavigateBack = { navController.popBackStack() }
                                 )
                             }
@@ -488,8 +489,8 @@ fun PayPingAppScreen(
                                     onEditClick = { id ->
                                         navController.navigate(EditorRoute.create(id))
                                     },
-                                    onMarkDoneClick = { id, overrideAmountMinor ->
-                                        viewModel.markDone(id, overrideAmountMinor)
+                                    onMarkDoneClick = { id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit ->
+                                        viewModel.markDone(id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit)
                                     },
                                     onNavigateBack = { navController.popBackStack() }
                                 )

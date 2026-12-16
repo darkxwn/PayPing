@@ -1,6 +1,7 @@
 package com.darkxwn.payping.domain.logic
 
 import com.darkxwn.payping.domain.model.PaymentReminder
+import com.darkxwn.payping.domain.model.QuietHoursBehavior
 import com.darkxwn.payping.domain.model.RecurrenceType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -164,6 +165,62 @@ class ReminderPlannerTest {
                 ZonedDateTime.of(2026, 11, 26, 8, 30, 0, 0, zone),
                 policy
             )
+        )
+    }
+
+    @Test
+    fun adjustForQuietHours_beforeBehavior_movesTriggerBeforeWindowStart() {
+        val zone = ZoneId.of("Europe/Moscow")
+        val overnightPolicy = NotificationTimingPolicy(
+            quietHoursEnabled = true,
+            quietHoursStartHour = 22,
+            quietHoursStartMinute = 0,
+            quietHoursEndHour = 8,
+            quietHoursEndMinute = 30,
+            quietHoursBehavior = QuietHoursBehavior.BEFORE
+        )
+        // Morning time (after midnight, before 08:30) moves to previous evening 21:59
+        val morningZdt = ZonedDateTime.of(2026, 11, 26, 7, 0, 0, 0, zone)
+        val morningAdjusted = NotificationScheduleCalculator.adjustForQuietHours(morningZdt, overnightPolicy, zone)
+        assertEquals(ZonedDateTime.of(2026, 11, 25, 21, 59, 0, 0, zone), morningAdjusted)
+        assertFalse(NotificationScheduleCalculator.isWithinQuietHours(morningAdjusted, overnightPolicy))
+
+        // Late-night time (23:15 on same night) moves to 21:59 same evening
+        val nightZdt = ZonedDateTime.of(2026, 11, 25, 23, 15, 0, 0, zone)
+        val nightAdjusted = NotificationScheduleCalculator.adjustForQuietHours(nightZdt, overnightPolicy, zone)
+        assertEquals(ZonedDateTime.of(2026, 11, 25, 21, 59, 0, 0, zone), nightAdjusted)
+        assertFalse(NotificationScheduleCalculator.isWithinQuietHours(nightAdjusted, overnightPolicy))
+
+        // Daytime window (13:00..15:00) moves to 12:59 same day
+        val daytimePolicy = NotificationTimingPolicy(
+            quietHoursEnabled = true,
+            quietHoursStartHour = 13,
+            quietHoursStartMinute = 0,
+            quietHoursEndHour = 15,
+            quietHoursEndMinute = 0,
+            quietHoursBehavior = QuietHoursBehavior.BEFORE
+        )
+        val middayZdt = ZonedDateTime.of(2026, 11, 26, 14, 0, 0, 0, zone)
+        val middayAdjusted = NotificationScheduleCalculator.adjustForQuietHours(middayZdt, daytimePolicy, zone)
+        assertEquals(ZonedDateTime.of(2026, 11, 26, 12, 59, 0, 0, zone), middayAdjusted)
+        assertFalse(NotificationScheduleCalculator.isWithinQuietHours(middayAdjusted, daytimePolicy))
+
+        // computeFutureTriggers preserves BEFORE-adjusted trigger on the previous evening
+        val now = ZonedDateTime.of(2026, 11, 25, 9, 0, 0, 0, zone)
+        val item = reminder(
+            id = 8,
+            title = "Internet",
+            amountMinor = 650_00,
+            currency = "RUB",
+            dueDate = LocalDate.of(2026, 11, 26),
+            hour = 7,
+            minute = 0
+        ).copy(remindDaysBefore = listOf(0))
+        val triggers = NotificationScheduleCalculator.computeFutureTriggers(item, now, zone, overnightPolicy)
+        assertEquals(1, triggers.size)
+        assertEquals(
+            ZonedDateTime.of(2026, 11, 25, 21, 59, 0, 0, zone).toInstant().toEpochMilli(),
+            triggers[0].triggerAtEpochMillis
         )
     }
 }

@@ -22,6 +22,7 @@ import com.darkxwn.payping.domain.model.FontScaleRange
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.NotificationDoneActionMode
 import com.darkxwn.payping.domain.model.PaletteStyle
+import com.darkxwn.payping.domain.model.QuietHoursBehavior
 import com.darkxwn.payping.domain.model.ReminderConstants
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -58,6 +59,7 @@ class SettingsRepository(private val context: Context) {
         val QUIET_HOURS_START_MINUTE = intPreferencesKey("quiet_hours_start_minute")
         val QUIET_HOURS_END_HOUR = intPreferencesKey("quiet_hours_end_hour")
         val QUIET_HOURS_END_MINUTE = intPreferencesKey("quiet_hours_end_minute")
+        val QUIET_HOURS_BEHAVIOR = stringPreferencesKey("quiet_hours_behavior")
         val EVENING_BEFORE_ENABLED = booleanPreferencesKey("evening_before_enabled")
         val EVENING_BEFORE_HOUR = intPreferencesKey("evening_before_hour")
         val EVENING_BEFORE_MINUTE = intPreferencesKey("evening_before_minute")
@@ -94,6 +96,7 @@ class SettingsRepository(private val context: Context) {
         val quietHoursStartMinute = (prefs[Keys.QUIET_HOURS_START_MINUTE] ?: 0).coerceIn(0, 59)
         val quietHoursEndHour = (prefs[Keys.QUIET_HOURS_END_HOUR] ?: 8).coerceIn(0, 23)
         val quietHoursEndMinute = (prefs[Keys.QUIET_HOURS_END_MINUTE] ?: 0).coerceIn(0, 59)
+        val quietHoursBehavior = enumOrDefault(prefs[Keys.QUIET_HOURS_BEHAVIOR], QuietHoursBehavior.AFTER)
         val eveningBeforeEnabled = prefs[Keys.EVENING_BEFORE_ENABLED] ?: false
         val eveningBeforeHour = (prefs[Keys.EVENING_BEFORE_HOUR] ?: 20).coerceIn(0, 23)
         val eveningBeforeMinute = (prefs[Keys.EVENING_BEFORE_MINUTE] ?: 0).coerceIn(0, 59)
@@ -125,6 +128,7 @@ class SettingsRepository(private val context: Context) {
             quietHoursStartMinute = quietHoursStartMinute,
             quietHoursEndHour = quietHoursEndHour,
             quietHoursEndMinute = quietHoursEndMinute,
+            quietHoursBehavior = quietHoursBehavior,
             eveningBeforeEnabled = eveningBeforeEnabled,
             eveningBeforeHour = eveningBeforeHour,
             eveningBeforeMinute = eveningBeforeMinute
@@ -289,6 +293,12 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun setQuietHoursBehavior(behavior: QuietHoursBehavior) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.QUIET_HOURS_BEHAVIOR] = behavior.name
+        }
+    }
+
     suspend fun setEveningBeforeEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.EVENING_BEFORE_ENABLED] = enabled
@@ -347,6 +357,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.QUIET_HOURS_START_MINUTE] = imported.quietHoursStartMinute.coerceIn(0, 59)
             prefs[Keys.QUIET_HOURS_END_HOUR] = imported.quietHoursEndHour.coerceIn(0, 23)
             prefs[Keys.QUIET_HOURS_END_MINUTE] = imported.quietHoursEndMinute.coerceIn(0, 59)
+            prefs[Keys.QUIET_HOURS_BEHAVIOR] = imported.quietHoursBehavior.name
             prefs[Keys.EVENING_BEFORE_ENABLED] = imported.eveningBeforeEnabled
             prefs[Keys.EVENING_BEFORE_HOUR] = imported.eveningBeforeHour.coerceIn(0, 23)
             prefs[Keys.EVENING_BEFORE_MINUTE] = imported.eveningBeforeMinute.coerceIn(0, 59)

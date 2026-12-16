@@ -2,6 +2,7 @@ package com.darkxwn.payping.domain.logic
 
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.PaymentReminder
+import com.darkxwn.payping.domain.model.QuietHoursBehavior
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -18,6 +19,7 @@ data class NotificationTimingPolicy(
     val quietHoursStartMinute: Int = 0,
     val quietHoursEndHour: Int = 8,
     val quietHoursEndMinute: Int = 0,
+    val quietHoursBehavior: QuietHoursBehavior = QuietHoursBehavior.AFTER,
     val eveningBeforeEnabled: Boolean = false,
     val eveningBeforeHour: Int = 20,
     val eveningBeforeMinute: Int = 0
@@ -29,6 +31,7 @@ fun AppSettings.toNotificationTimingPolicy(): NotificationTimingPolicy = Notific
     quietHoursStartMinute = quietHoursStartMinute,
     quietHoursEndHour = quietHoursEndHour,
     quietHoursEndMinute = quietHoursEndMinute,
+    quietHoursBehavior = quietHoursBehavior,
     eveningBeforeEnabled = eveningBeforeEnabled,
     eveningBeforeHour = eveningBeforeHour,
     eveningBeforeMinute = eveningBeforeMinute
@@ -113,11 +116,20 @@ object NotificationScheduleCalculator {
             policy.quietHoursEndMinute.coerceIn(0, 59)
         )
         val time = zdt.toLocalTime()
-        val endDate = if (start.isAfter(end) && !time.isBefore(start)) {
-            zdt.toLocalDate().plusDays(1)
+        return if (policy.quietHoursBehavior == QuietHoursBehavior.BEFORE) {
+            val startDate = if (start.isAfter(end) && time.isBefore(end)) {
+                zdt.toLocalDate().minusDays(1)
+            } else {
+                zdt.toLocalDate()
+            }
+            ZonedDateTime.of(startDate, start, zoneId).minusMinutes(1)
         } else {
-            zdt.toLocalDate()
+            val endDate = if (start.isAfter(end) && !time.isBefore(start)) {
+                zdt.toLocalDate().plusDays(1)
+            } else {
+                zdt.toLocalDate()
+            }
+            ZonedDateTime.of(endDate, end, zoneId)
         }
-        return ZonedDateTime.of(endDate, end, zoneId)
     }
 }

@@ -47,7 +47,9 @@ import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.logic.MoneyFormat
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.NotificationDoneActionMode
+import com.darkxwn.payping.domain.model.QuietHoursBehavior
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
+import java.time.LocalTime
 
 private enum class RuleTimePickerTarget {
     DEFAULT_NOTIFY,
@@ -66,6 +68,7 @@ fun NotificationRulesScreen(
     onEveningBeforeTimeChange: (Int, Int) -> Unit,
     onQuietHoursEnabledChange: (Boolean) -> Unit,
     onQuietHoursRangeChange: (Int, Int, Int, Int) -> Unit,
+    onQuietHoursBehaviorChange: (QuietHoursBehavior) -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -224,6 +227,76 @@ fun NotificationRulesScreen(
                             enabled = settings.quietHoursEnabled,
                             onClick = { activePicker = RuleTimePickerTarget.QUIET_END },
                             modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+
+                    val behaviorOptions = listOf(
+                        QuietHoursBehavior.BEFORE to R.string.notification_quiet_before,
+                        QuietHoursBehavior.AFTER to R.string.notification_quiet_after
+                    )
+                    val targetTimeText = if (settings.quietHoursBehavior == QuietHoursBehavior.BEFORE) {
+                        val beforeTime = LocalTime.of(
+                            settings.quietHoursStartHour.coerceIn(0, 23),
+                            settings.quietHoursStartMinute.coerceIn(0, 59)
+                        ).minusMinutes(1)
+                        MoneyFormat.formatTime(beforeTime.hour, beforeTime.minute)
+                    } else {
+                        MoneyFormat.formatTime(
+                            settings.quietHoursEndHour.coerceIn(0, 23),
+                            settings.quietHoursEndMinute.coerceIn(0, 59)
+                        )
+                    }
+                    val behaviorHint = stringResource(
+                        if (settings.quietHoursBehavior == QuietHoursBehavior.BEFORE) {
+                            R.string.notification_quiet_before_hint
+                        } else {
+                            R.string.notification_quiet_after_hint
+                        },
+                        targetTimeText
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(if (settings.quietHoursEnabled) 1f else 0.42f)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.notification_quiet_behavior_label),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            behaviorOptions.forEachIndexed { index, (behavior, labelRes) ->
+                                SegmentedButton(
+                                    selected = settings.quietHoursBehavior == behavior,
+                                    onClick = { onQuietHoursBehaviorChange(behavior) },
+                                    enabled = settings.quietHoursEnabled,
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = behaviorOptions.size
+                                    ),
+                                    icon = {}
+                                ) {
+                                    Text(
+                                        text = stringResource(labelRes),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = behaviorHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

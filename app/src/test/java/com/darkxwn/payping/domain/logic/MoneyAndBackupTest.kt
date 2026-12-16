@@ -19,6 +19,7 @@ import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.domain.model.PeriodUnit
+import com.darkxwn.payping.domain.model.QuietHoursBehavior
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ServiceBadgeCatalog
 import org.junit.Assert.assertEquals
@@ -160,6 +161,7 @@ class MoneyAndBackupTest {
             quietHoursStartMinute = 15,
             quietHoursEndHour = 7,
             quietHoursEndMinute = 30,
+            quietHoursBehavior = QuietHoursBehavior.BEFORE,
             eveningBeforeEnabled = true,
             eveningBeforeHour = 20,
             eveningBeforeMinute = 30
@@ -245,6 +247,7 @@ class MoneyAndBackupTest {
         assertEquals(10, settings.defaultNotifyHour)
         assertEquals(0, settings.defaultNotifyMinute)
         assertFalse(settings.quietHoursEnabled)
+        assertEquals(QuietHoursBehavior.AFTER, settings.quietHoursBehavior)
         assertFalse(settings.eveningBeforeEnabled)
         assertEquals(AppFont.SYSTEM, settings.appFont)
         assertEquals(BottomBarStyle.PINNED, settings.bottomBarStyle)
