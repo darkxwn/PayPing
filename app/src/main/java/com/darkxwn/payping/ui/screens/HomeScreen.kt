@@ -570,11 +570,13 @@ private fun CategoryExpensesChartCard(
     val langTag = remember(language) {
         language.resolvedLocaleTag(resolveSystemLanguageTag())
     }
-    val resolvedSlices = remember(chartSummary.slices, customCategories, langTag) {
+    val resolvedCategories = remember(chartSummary.slices, customCategories, langTag) {
         chartSummary.slices.map { slice ->
-            val category = CategoryCatalog.resolve(slice.categoryUid, customCategories, langTag)
-            Triple(slice, category, legibleCategoryAccentColor(category.colorArgb))
+            slice to CategoryCatalog.resolve(slice.categoryUid, customCategories, langTag)
         }
+    }
+    val resolvedSlices = resolvedCategories.map { (slice, category) ->
+        Triple(slice, category, legibleCategoryAccentColor(category.colorArgb))
     }
     val highlightedSlice = remember(resolvedSlices, selectedCategoryUid) {
         selectedCategoryUid?.let { uid -> resolvedSlices.firstOrNull { it.first.categoryUid == uid } }
