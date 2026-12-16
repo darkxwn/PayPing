@@ -38,13 +38,15 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -86,6 +88,7 @@ import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.CategoryCatalog
 import com.darkxwn.payping.domain.model.PaymentCategory
+import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ReminderConstants
@@ -919,12 +922,99 @@ private fun ColorCircleOption(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun PaymentTypePickerSheet(
+    selectedPaymentType: PaymentType,
+    onSelect: (PaymentType) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.field_payment_type_label),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            PaymentType.entries.forEach { option ->
+                val selected = option == selectedPaymentType
+                val descRes = when (option) {
+                    PaymentType.MANUAL -> R.string.payment_type_manual_desc
+                    PaymentType.AUTO_DEBIT -> R.string.payment_type_auto_debit_desc
+                    PaymentType.TRIAL -> R.string.payment_type_trial_desc
+                    PaymentType.INSTALLMENT -> R.string.payment_type_installment_desc
+                }
+                Surface(
+                    onClick = {
+                        onSelect(option)
+                        onDismiss()
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                    border = if (selected) {
+                        BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                    } else null
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = paymentTypeLabel(option),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(descRes),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        RadioButton(
+                            selected = selected,
+                            onClick = null
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun RecurrencePickerSheet(
     selectedRecurrence: RecurrenceType,
+    allowOnce: Boolean = true,
     onSelect: (RecurrenceType) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val options = remember(allowOnce) {
+        if (allowOnce) RecurrenceType.entries else RecurrenceType.entries.filter { it != RecurrenceType.ONCE }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState
@@ -942,7 +1032,7 @@ fun RecurrencePickerSheet(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 6.dp)
             )
-            RecurrenceType.entries.forEach { option ->
+            options.forEach { option ->
                 val selected = option == selectedRecurrence
                 Surface(
                     onClick = {
@@ -992,7 +1082,7 @@ fun RecurrencePickerSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PeriodDurationPickerSheet(
     initialCount: Int,
@@ -1005,13 +1095,17 @@ fun PeriodDurationPickerSheet(
         mutableStateOf(initialCount.coerceIn(1, 365).toString())
     }
     var selectedUnit by remember(initialUnit) { mutableStateOf(initialUnit) }
+    var unitMenuExpanded by remember { mutableStateOf(false) }
 
-    val presets = listOf(
-        1 to PeriodUnit.MONTHS,
-        3 to PeriodUnit.MONTHS,
-        6 to PeriodUnit.MONTHS,
-        1 to PeriodUnit.YEARS
+    val presetRows = listOf(
+        listOf(1 to PeriodUnit.MONTHS, 3 to PeriodUnit.MONTHS),
+        listOf(6 to PeriodUnit.MONTHS, 1 to PeriodUnit.YEARS)
     )
+    val unitLabelRes = when (selectedUnit) {
+        PeriodUnit.DAYS -> R.string.period_unit_days
+        PeriodUnit.MONTHS -> R.string.period_unit_months
+        PeriodUnit.YEARS -> R.string.period_unit_years
+    }
     val parsedCount = countInput.toIntOrNull()?.takeIf { it in 1..365 }
 
     ModalBottomSheet(
@@ -1031,62 +1125,128 @@ fun PeriodDurationPickerSheet(
                 fontWeight = FontWeight.Bold
             )
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                presets.forEach { (presetCount, presetUnit) ->
-                    val isPresetSelected = parsedCount == presetCount && selectedUnit == presetUnit
-                    FilterChip(
-                        selected = isPresetSelected,
-                        onClick = {
-                            countInput = presetCount.toString()
-                            selectedUnit = presetUnit
-                        },
-                        label = { Text(periodDurationLabel(presetCount, presetUnit)) }
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                presetRows.forEach { rowPresets ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowPresets.forEach { (presetCount, presetUnit) ->
+                            val isPresetSelected = parsedCount == presetCount && selectedUnit == presetUnit
+                            Surface(
+                                onClick = {
+                                    countInput = presetCount.toString()
+                                    selectedUnit = presetUnit
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isPresetSelected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                border = BorderStroke(
+                                    width = if (isPresetSelected) 1.5.dp else 1.dp,
+                                    color = if (isPresetSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    }
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = periodDurationLabel(presetCount, presetUnit),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (isPresetSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isPresetSelected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = stringResource(R.string.period_custom_label),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedTextField(
-                    value = countInput,
-                    onValueChange = { raw ->
-                        val digits = raw.filter { it.isDigit() }.take(3)
-                        countInput = digits
-                    },
-                    label = { Text(stringResource(R.string.period_count_label)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    isError = parsedCount == null,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    val units = listOf(
-                        PeriodUnit.DAYS to R.string.period_unit_days,
-                        PeriodUnit.MONTHS to R.string.period_unit_months,
-                        PeriodUnit.YEARS to R.string.period_unit_years
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    OutlinedTextField(
+                        value = countInput,
+                        onValueChange = { raw ->
+                            countInput = raw.filter { it.isDigit() }.take(3)
+                        },
+                        label = { Text(stringResource(R.string.period_count_label)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = parsedCount == null,
+                        modifier = Modifier.weight(0.85f)
                     )
-                    units.forEachIndexed { index, (unit, labelRes) ->
-                        SegmentedButton(
-                            selected = selectedUnit == unit,
-                            onClick = { selectedUnit = unit },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = units.size),
-                            icon = {}
+
+                    Box(modifier = Modifier.weight(1.35f)) {
+                        OutlinedTextField(
+                            value = stringResource(unitLabelRes),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(stringResource(R.string.field_period_duration_label)) },
+                            trailingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = null
+                                )
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable(role = Role.Button) { unitMenuExpanded = true }
+                        )
+                        DropdownMenu(
+                            expanded = unitMenuExpanded,
+                            onDismissRequest = { unitMenuExpanded = false }
                         ) {
-                            Text(
-                                text = stringResource(labelRes),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                            val units = listOf(
+                                PeriodUnit.DAYS to R.string.period_unit_days,
+                                PeriodUnit.MONTHS to R.string.period_unit_months,
+                                PeriodUnit.YEARS to R.string.period_unit_years
                             )
+                            units.forEach { (unit, labelResId) ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(labelResId)) },
+                                    trailingIcon = if (selectedUnit == unit) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    } else null,
+                                    onClick = {
+                                        selectedUnit = unit
+                                        unitMenuExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }

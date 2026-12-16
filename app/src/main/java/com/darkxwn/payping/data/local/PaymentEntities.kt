@@ -80,6 +80,8 @@ data class PaymentHistoryEntity(
     val badgeIconKey: String? = null,
     val badgeText: String? = null,
     val badgeColorArgb: Long = BaseAccentColor.DEFAULT_ARGB,
+    val installmentPaid: Int? = null,
+    val installmentTotal: Int? = null,
     val previousDueDateEpochDay: Long? = null,
     val nextDueDateAfterPaymentEpochDay: Long? = null,
     val rateToUsd: Double? = null
@@ -219,6 +221,8 @@ fun PaymentHistoryEntity.toDomain(): PaymentHistory {
         badgeIconKey = badgeIconKey?.takeIf { it.isNotBlank() },
         badgeText = badgeText?.takeIf { it.isNotBlank() },
         badgeColorArgb = BaseAccentColor.normalizeOpaqueArgb(badgeColorArgb),
+        installmentPaid = installmentPaid,
+        installmentTotal = installmentTotal,
         previousDueDate = previousDueDateEpochDay?.let(LocalDate::ofEpochDay),
         nextDueDateAfterPayment = nextDueDateAfterPaymentEpochDay?.let(LocalDate::ofEpochDay),
         rateToUsd = rateToUsd
@@ -244,6 +248,8 @@ fun PaymentHistory.toEntity(): PaymentHistoryEntity = PaymentHistoryEntity(
     badgeIconKey = badgeIconKey?.takeIf { it.isNotBlank() },
     badgeText = badgeText?.trim()?.takeIf { it.isNotBlank() },
     badgeColorArgb = BaseAccentColor.normalizeOpaqueArgb(badgeColorArgb),
+    installmentPaid = installmentPaid,
+    installmentTotal = installmentTotal,
     previousDueDateEpochDay = previousDueDate?.toEpochDay(),
     nextDueDateAfterPaymentEpochDay = nextDueDateAfterPayment?.toEpochDay(),
     rateToUsd = rateToUsd

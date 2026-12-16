@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PaymentHistoryEntity::class,
         PaymentCategoryEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class PayPingDatabase : RoomDatabase() {
@@ -83,6 +83,13 @@ abstract class PayPingDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE payment_history ADD COLUMN installmentPaid INTEGER")
+                db.execSQL("ALTER TABLE payment_history ADD COLUMN installmentTotal INTEGER")
+            }
+        }
+
         @Volatile
         private var instance: PayPingDatabase? = null
 
@@ -93,7 +100,7 @@ abstract class PayPingDatabase : RoomDatabase() {
                     PayPingDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                     .build()
                     .also { instance = it }

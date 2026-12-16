@@ -85,11 +85,21 @@ object NotificationHelper {
                 1 -> localizedCtx.getString(R.string.notification_title_trial_tomorrow, reminder.title)
                 else -> localizedCtx.getString(R.string.notification_title_trial_in_days, daysBefore, reminder.title)
             }
-            PaymentType.MANUAL, PaymentType.INSTALLMENT -> when (daysBefore) {
+            PaymentType.INSTALLMENT -> when (daysBefore) {
+                0 -> localizedCtx.getString(R.string.notification_title_installment_today, reminder.title)
+                1 -> localizedCtx.getString(R.string.notification_title_installment_tomorrow, reminder.title)
+                else -> localizedCtx.getString(R.string.notification_title_installment_in_days, daysBefore, reminder.title)
+            }
+            PaymentType.MANUAL -> when (daysBefore) {
                 0 -> localizedCtx.getString(R.string.notification_title_today, reminder.title)
                 1 -> localizedCtx.getString(R.string.notification_title_tomorrow, reminder.title)
                 else -> localizedCtx.getString(R.string.notification_title_in_days, daysBefore, reminder.title)
             }
+        }
+
+        val totalInstallments = reminder.installmentTotal?.takeIf { it >= 2 }
+        val nextInstallmentNum = totalInstallments?.let { total ->
+            ((reminder.installmentPaid ?: 0).coerceIn(0, total - 1)) + 1
         }
 
         val body = if (hideAmounts) {
@@ -104,7 +114,27 @@ object NotificationHelper {
                 } else {
                     localizedCtx.getString(R.string.notification_body_trial_hidden)
                 }
-                PaymentType.MANUAL, PaymentType.INSTALLMENT -> if (reminder.note.isNotBlank()) {
+                PaymentType.INSTALLMENT -> if (totalInstallments != null && nextInstallmentNum != null) {
+                    if (reminder.note.isNotBlank()) {
+                        localizedCtx.getString(
+                            R.string.notification_body_installment_hidden_with_note,
+                            nextInstallmentNum,
+                            totalInstallments,
+                            reminder.note
+                        )
+                    } else {
+                        localizedCtx.getString(
+                            R.string.notification_body_installment_hidden,
+                            nextInstallmentNum,
+                            totalInstallments
+                        )
+                    }
+                } else if (reminder.note.isNotBlank()) {
+                    localizedCtx.getString(R.string.notification_body_hidden_with_note, reminder.note)
+                } else {
+                    localizedCtx.getString(R.string.notification_body_amount_hidden)
+                }
+                PaymentType.MANUAL -> if (reminder.note.isNotBlank()) {
                     localizedCtx.getString(R.string.notification_body_hidden_with_note, reminder.note)
                 } else {
                     localizedCtx.getString(R.string.notification_body_amount_hidden)
@@ -122,7 +152,29 @@ object NotificationHelper {
                 } else {
                     localizedCtx.getString(R.string.notification_body_trial_amount, amountText)
                 }
-                PaymentType.MANUAL, PaymentType.INSTALLMENT -> if (reminder.note.isNotBlank()) {
+                PaymentType.INSTALLMENT -> if (totalInstallments != null && nextInstallmentNum != null) {
+                    if (reminder.note.isNotBlank()) {
+                        localizedCtx.getString(
+                            R.string.notification_body_installment_with_note,
+                            nextInstallmentNum,
+                            totalInstallments,
+                            amountText,
+                            reminder.note
+                        )
+                    } else {
+                        localizedCtx.getString(
+                            R.string.notification_body_installment_amount,
+                            nextInstallmentNum,
+                            totalInstallments,
+                            amountText
+                        )
+                    }
+                } else if (reminder.note.isNotBlank()) {
+                    localizedCtx.getString(R.string.notification_body_with_note, amountText, reminder.note)
+                } else {
+                    localizedCtx.getString(R.string.notification_body_amount, amountText)
+                }
+                PaymentType.MANUAL -> if (reminder.note.isNotBlank()) {
                     localizedCtx.getString(R.string.notification_body_with_note, amountText, reminder.note)
                 } else {
                     localizedCtx.getString(R.string.notification_body_amount, amountText)

@@ -134,6 +134,8 @@ data class BackupHistoryDto(
     val badgeIconKey: String? = null,
     val badgeText: String? = null,
     val badgeColorArgb: Long = BaseAccentColor.DEFAULT_ARGB,
+    val installmentPaid: Int? = null,
+    val installmentTotal: Int? = null,
     val previousDueDate: String? = null,
     val nextDueDateAfterPayment: String? = null,
     val rateToUsd: Double? = null
@@ -258,6 +260,8 @@ object BackupSerializer {
                     badgeIconKey = item.badgeIconKey,
                     badgeText = item.badgeText,
                     badgeColorArgb = BaseAccentColor.normalizeOpaqueArgb(item.badgeColorArgb),
+                    installmentPaid = item.installmentPaid,
+                    installmentTotal = item.installmentTotal,
                     previousDueDate = item.previousDueDate?.toString(),
                     nextDueDateAfterPayment = item.nextDueDateAfterPayment?.toString(),
                     rateToUsd = item.rateToUsd
@@ -407,6 +411,8 @@ object BackupSerializer {
                 badgeIconKey = dto.badgeIconKey?.takeIf { it.isNotBlank() },
                 badgeText = dto.badgeText?.trim()?.takeIf { it.isNotBlank() },
                 badgeColorArgb = BaseAccentColor.normalizeOpaqueArgb(dto.badgeColorArgb),
+                installmentPaid = dto.installmentPaid,
+                installmentTotal = dto.installmentTotal,
                 previousDueDate = dto.previousDueDate?.takeIf { it.isNotBlank() }?.let(LocalDate::parse),
                 nextDueDateAfterPayment = dto.nextDueDateAfterPayment?.takeIf { it.isNotBlank() }?.let(LocalDate::parse),
                 rateToUsd = dto.rateToUsd

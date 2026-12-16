@@ -200,6 +200,13 @@
     <string name="notification_body_auto_hidden_with_note">Проверьте баланс • %1$s</string>
     <string name="notification_body_trial_hidden">Успейте отменить до списания</string>
     <string name="notification_body_trial_hidden_with_note">Успейте отменить до списания • %1$s</string>
+    <string name="notification_title_installment_today">Рассрочка сегодня: %1$s</string>
+    <string name="notification_title_installment_tomorrow">Завтра платёж по рассрочке: %1$s</string>
+    <string name="notification_title_installment_in_days">Рассрочка через %1$d дн.: %2$s</string>
+    <string name="notification_body_installment_amount">Платёж %1$d/%2$d • %3$s</string>
+    <string name="notification_body_installment_with_note">Платёж %1$d/%2$d • %3$s • %4$s</string>
+    <string name="notification_body_installment_hidden">Платёж %1$d/%2$d • Сумма скрыта</string>
+    <string name="notification_body_installment_hidden_with_note">Платёж %1$d/%2$d • Сумма скрыта • %3$s</string>
 
     <!-- Stage 1: Payment Types, Categories, Badges, Currency Catalog -->
     <string name="field_payment_type_label">Тип списания</string>
@@ -207,6 +214,10 @@
     <string name="payment_type_auto_debit">Авто</string>
     <string name="payment_type_trial">Триал</string>
     <string name="payment_type_installment">Рассрочка</string>
+    <string name="payment_type_manual_desc">Обычный разовый или регулярный платёж</string>
+    <string name="payment_type_auto_debit_desc">Списывается автоматически с карты или счёта</string>
+    <string name="payment_type_trial_desc">Пробный период с предупреждением до списания</string>
+    <string name="payment_type_installment_desc">Серия платежей с прогрессом (например, 3/5)</string>
 
     <string name="settings_categories">Категории</string>
     <string name="field_category_label">Категория</string>
@@ -309,7 +320,7 @@
     <string name="field_linked_app_none">Не привязано</string>
     <string name="action_clear_link">Очистить</string>
     <string name="app_picker_title">Привязка приложения</string>
-    <string name="app_picker_search">Поиск установленного приложения…</string>
+    <string name="app_picker_search">Поиск приложения</string>
     <string name="app_picker_empty">Приложения не найдены</string>
     <string name="linked_app_badge">Приложение: %1$s</string>
 
@@ -346,4 +357,11 @@
     <string name="period_display_months">На %1$d мес.</string>
     <string name="period_display_year_one">На 1 год</string>
     <string name="period_display_years">На %1$d г.</string>
+
+    <string name="field_installment_total_label">Всего платежей</string>
+    <string name="field_installment_paid_label">Уже оплачено</string>
+    <string name="field_installment_paid_hint">Опционально, по умолчанию 0</string>
+    <string name="error_installment_total_invalid">Минимум 2 платежа</string>
+    <string name="error_installment_paid_invalid">От 0 и меньше общего числа</string>
+    <string name="detail_installment_progress">Оплачено: %1$d из %2$d</string>
 </resources>

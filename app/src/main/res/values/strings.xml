@@ -200,6 +200,13 @@
     <string name="notification_body_auto_hidden_with_note">Check your balance • %1$s</string>
     <string name="notification_body_trial_hidden">Cancel before charge</string>
     <string name="notification_body_trial_hidden_with_note">Cancel before charge • %1$s</string>
+    <string name="notification_title_installment_today">Installment due today: %1$s</string>
+    <string name="notification_title_installment_tomorrow">Installment due tomorrow: %1$s</string>
+    <string name="notification_title_installment_in_days">Installment in %1$d days: %2$s</string>
+    <string name="notification_body_installment_amount">Payment %1$d/%2$d • %3$s</string>
+    <string name="notification_body_installment_with_note">Payment %1$d/%2$d • %3$s • %4$s</string>
+    <string name="notification_body_installment_hidden">Payment %1$d/%2$d • Amount hidden</string>
+    <string name="notification_body_installment_hidden_with_note">Payment %1$d/%2$d • Amount hidden • %3$s</string>
 
     <!-- Stage 1: Payment Types, Categories, Badges, Currency Catalog -->
     <string name="field_payment_type_label">Payment type</string>
@@ -207,6 +214,10 @@
     <string name="payment_type_auto_debit">Auto</string>
     <string name="payment_type_trial">Trial</string>
     <string name="payment_type_installment">Installment</string>
+    <string name="payment_type_manual_desc">Regular one-time or recurring payment</string>
+    <string name="payment_type_auto_debit_desc">Charged automatically from your card or account</string>
+    <string name="payment_type_trial_desc">Trial period with a warning before billing</string>
+    <string name="payment_type_installment_desc">Series of payments with progress (e.g. 3/5)</string>
 
     <string name="settings_categories">Categories</string>
     <string name="field_category_label">Category</string>
@@ -309,7 +320,7 @@
     <string name="field_linked_app_none">Not bound</string>
     <string name="action_clear_link">Clear</string>
     <string name="app_picker_title">Bind app</string>
-    <string name="app_picker_search">Search installed apps…</string>
+    <string name="app_picker_search">Search app</string>
     <string name="app_picker_empty">No apps found</string>
     <string name="linked_app_badge">App: %1$s</string>
 
@@ -346,4 +357,11 @@
     <string name="period_display_months">For %1$d mo</string>
     <string name="period_display_year_one">For 1 year</string>
     <string name="period_display_years">For %1$d yr</string>
+
+    <string name="field_installment_total_label">Total payments</string>
+    <string name="field_installment_paid_label">Already paid</string>
+    <string name="field_installment_paid_hint">Optional, defaults to 0</string>
+    <string name="error_installment_total_invalid">Minimum 2 payments</string>
+    <string name="error_installment_paid_invalid">Must be from 0 and less than total</string>
+    <string name="detail_installment_progress">Progress: %1$d/%2$d</string>
 </resources>

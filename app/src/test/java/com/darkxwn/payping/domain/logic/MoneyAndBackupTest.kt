@@ -103,6 +103,9 @@ class MoneyAndBackupTest {
                 isVariableAmount = true,
                 serviceLink = "https://example.com/pay",
                 linkedAppPackage = "com.example.app",
+                paymentType = PaymentType.INSTALLMENT,
+                installmentPaid = 3,
+                installmentTotal = 5,
                 anchorDayOfMonth = 5
             )
         )
@@ -119,7 +122,9 @@ class MoneyAndBackupTest {
                 paidAtEpochMillis = 1793520000000L,
                 note = "Sber *4321",
                 recurrence = RecurrenceType.MONTHLY,
-                paymentType = PaymentType.AUTO_DEBIT,
+                paymentType = PaymentType.INSTALLMENT,
+                installmentPaid = 3,
+                installmentTotal = 5,
                 categoryUid = customCategory.uid,
                 badgeIconKey = "sber",
                 badgeText = null,
@@ -184,8 +189,14 @@ class MoneyAndBackupTest {
         assertEquals(RecurrenceType.PERIOD, decoded.reminders[1].recurrence)
         assertEquals(6, decoded.reminders[1].recurrenceIntervalCount)
         assertEquals(PeriodUnit.MONTHS, decoded.reminders[1].recurrenceIntervalUnit)
+        assertEquals(PaymentType.INSTALLMENT, decoded.reminders[1].paymentType)
+        assertEquals(3, decoded.reminders[1].installmentPaid)
+        assertEquals(5, decoded.reminders[1].installmentTotal)
         assertEquals(1, decoded.history.size)
         assertEquals("rem-rent-1", decoded.history[0].reminderUid)
+        assertEquals(PaymentType.INSTALLMENT, decoded.history[0].paymentType)
+        assertEquals(3, decoded.history[0].installmentPaid)
+        assertEquals(5, decoded.history[0].installmentTotal)
         assertEquals(LocalDate.of(2026, 12, 1), decoded.history[0].nextDueDateAfterPayment)
     }
 

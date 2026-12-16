@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
@@ -36,15 +37,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -93,6 +92,7 @@ import com.darkxwn.payping.ui.components.CircularGlassIconButton
 import com.darkxwn.payping.ui.components.CurrencyPickerSheet
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
+import com.darkxwn.payping.ui.components.PaymentTypePickerSheet
 import com.darkxwn.payping.ui.components.PeriodDurationPickerSheet
 import com.darkxwn.payping.ui.components.RecurrencePickerSheet
 import com.darkxwn.payping.ui.components.RemindDaysPickerSheet
@@ -174,6 +174,8 @@ fun ReminderEditScreen(
     var recurrenceIntervalUnitName by rememberSaveable(reminderId, templateId) {
         mutableStateOf(PeriodUnit.MONTHS.name)
     }
+    var installmentTotalInput by rememberSaveable(reminderId, templateId) { mutableStateOf("6") }
+    var installmentPaidInput by rememberSaveable(reminderId, templateId) { mutableStateOf("") }
     var selectedDaysCsv by rememberSaveable(reminderId, templateId) {
         mutableStateOf(ReminderConstants.DEFAULT_REMIND_DAYS.joinToString(","))
     }
@@ -182,10 +184,13 @@ fun ReminderEditScreen(
 
     var showTitleError by remember { mutableStateOf(false) }
     var showAmountError by remember { mutableStateOf(false) }
+    var showInstallmentTotalError by remember { mutableStateOf(false) }
+    var showInstallmentPaidError by remember { mutableStateOf(false) }
     var showDaysError by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showCurrencyPicker by remember { mutableStateOf(false) }
+    var showPaymentTypePicker by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showBadgePicker by remember { mutableStateOf(false) }
     var showRecurrencePicker by remember { mutableStateOf(false) }
@@ -219,6 +224,8 @@ fun ReminderEditScreen(
                     recurrenceName = existing.recurrence.name
                     recurrenceIntervalCount = existing.recurrenceIntervalCount.coerceIn(1, 365)
                     recurrenceIntervalUnitName = existing.recurrenceIntervalUnit.name
+                    installmentTotalInput = existing.installmentTotal?.takeIf { it >= 2 }?.toString() ?: "6"
+                    installmentPaidInput = existing.installmentPaid?.takeIf { it > 0 }?.toString().orEmpty()
                     selectedDaysCsv = existing.remindDaysBefore.joinToString(",")
                     note = existing.note
                     createdAtMillis = existing.createdAtEpochMillis
@@ -276,12 +283,30 @@ fun ReminderEditScreen(
             allowZero = isVariableAmount
         )
         val validDays = selectedDays.isNotEmpty()
+        val isInstallment = paymentType == PaymentType.INSTALLMENT
+        val parsedTotal = if (isInstallment) {
+            installmentTotalInput.trim().toIntOrNull()?.takeIf { it >= 2 }
+        } else {
+            null
+        }
+        val parsedPaid = if (isInstallment) {
+            val rawPaid = installmentPaidInput.trim()
+            if (rawPaid.isEmpty()) 0 else rawPaid.toIntOrNull()
+        } else {
+            null
+        }
+        val validInstallmentTotal = !isInstallment || parsedTotal != null
+        val validInstallmentPaid = !isInstallment || (
+            parsedPaid != null && parsedPaid >= 0 && (parsedTotal == null || parsedPaid < parsedTotal)
+        )
 
         showTitleError = trimmedTitle.isEmpty()
         showAmountError = parsedMinor == null
+        showInstallmentTotalError = !validInstallmentTotal
+        showInstallmentPaidError = !validInstallmentPaid
         showDaysError = !validDays
 
-        if (trimmedTitle.isNotEmpty() && parsedMinor != null && validDays) {
+        if (trimmedTitle.isNotEmpty() && parsedMinor != null && validDays && validInstallmentTotal && validInstallmentPaid) {
             onSave(
                 PaymentReminder(
                     id = if (isEditMode) reminderId else 0L,
@@ -306,6 +331,8 @@ fun ReminderEditScreen(
                     isVariableAmount = isVariableAmount,
                     serviceLink = serviceLink.trim(),
                     linkedAppPackage = linkedAppPackage.trim(),
+                    installmentPaid = if (isInstallment) parsedPaid else null,
+                    installmentTotal = if (isInstallment) parsedTotal else null,
                     anchorDayOfMonth = dueDate.dayOfMonth,
                     createdAtEpochMillis = createdAtMillis
                 )
@@ -531,29 +558,128 @@ fun ReminderEditScreen(
                         color = MaterialTheme.colorScheme.primary
                     )
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { showPaymentTypePicker = true }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Payments,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = stringResource(R.string.field_payment_type_label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
                         )
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            PaymentType.STAGE_1_SELECTABLE.forEachIndexed { index, option ->
-                                SegmentedButton(
-                                    selected = paymentType == option,
-                                    onClick = { paymentTypeName = option.name },
-                                    shape = SegmentedButtonDefaults.itemShape(
-                                        index = index,
-                                        count = PaymentType.STAGE_1_SELECTABLE.size
-                                    ),
-                                    icon = {}
-                                ) {
-                                    Text(
-                                        text = paymentTypeLabel(option),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                        Surface(
+                            shape = RoundedCornerShape(100.dp),
+                            color = if (paymentType == PaymentType.INSTALLMENT) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                            }
+                        ) {
+                            Text(
+                                text = paymentTypeLabel(paymentType),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (paymentType == PaymentType.INSTALLMENT) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                },
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    if (paymentType == PaymentType.INSTALLMENT) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(3, 6, 12, 24).forEach { presetCount ->
+                                    val isPresetSelected = installmentTotalInput.trim().toIntOrNull() == presetCount
+                                    FilterChip(
+                                        selected = isPresetSelected,
+                                        onClick = {
+                                            installmentTotalInput = presetCount.toString()
+                                            showInstallmentTotalError = false
+                                            val currentPaid = installmentPaidInput.trim().toIntOrNull() ?: 0
+                                            if (currentPaid < presetCount) showInstallmentPaidError = false
+                                        },
+                                        label = { Text(presetCount.toString()) }
                                     )
                                 }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                OutlinedTextField(
+                                    value = installmentTotalInput,
+                                    onValueChange = { raw ->
+                                        installmentTotalInput = raw.filter { it.isDigit() }.take(3)
+                                        showInstallmentTotalError = false
+                                        showInstallmentPaidError = false
+                                    },
+                                    label = { Text(stringResource(R.string.field_installment_total_label)) },
+                                    isError = showInstallmentTotalError,
+                                    supportingText = if (showInstallmentTotalError) {
+                                        { Text(stringResource(R.string.error_installment_total_invalid)) }
+                                    } else null,
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Number,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                )
+
+                                OutlinedTextField(
+                                    value = installmentPaidInput,
+                                    onValueChange = { raw ->
+                                        installmentPaidInput = raw.filter { it.isDigit() }.take(3)
+                                        showInstallmentPaidError = false
+                                    },
+                                    label = { Text(stringResource(R.string.field_installment_paid_label)) },
+                                    placeholder = { Text("0") },
+                                    isError = showInstallmentPaidError,
+                                    supportingText = {
+                                        Text(
+                                            stringResource(
+                                                if (showInstallmentPaidError) {
+                                                    R.string.error_installment_paid_invalid
+                                                } else {
+                                                    R.string.field_installment_paid_hint
+                                                }
+                                            )
+                                        )
+                                    },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Number,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
@@ -1101,6 +1227,23 @@ fun ReminderEditScreen(
         )
     }
 
+    if (showPaymentTypePicker) {
+        PaymentTypePickerSheet(
+            selectedPaymentType = paymentType,
+            onSelect = { chosen ->
+                paymentTypeName = chosen.name
+                if (chosen == PaymentType.INSTALLMENT && recurrence == RecurrenceType.ONCE) {
+                    recurrenceName = RecurrenceType.MONTHLY.name
+                }
+                if (chosen != PaymentType.INSTALLMENT) {
+                    showInstallmentTotalError = false
+                    showInstallmentPaidError = false
+                }
+            },
+            onDismiss = { showPaymentTypePicker = false }
+        )
+    }
+
     if (showCategoryPicker) {
         CategoryPickerSheet(
             selectedCategoryUid = categoryUid,
@@ -1137,6 +1280,7 @@ fun ReminderEditScreen(
     if (showRecurrencePicker) {
         RecurrencePickerSheet(
             selectedRecurrence = recurrence,
+            allowOnce = paymentType != PaymentType.INSTALLMENT,
             onSelect = { chosen ->
                 val wasPeriod = recurrence == RecurrenceType.PERIOD
                 recurrenceName = chosen.name

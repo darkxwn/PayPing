@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,6 +39,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
@@ -48,6 +51,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -370,11 +374,13 @@ private fun HistoryCard(
                         val typeBg = when (item.paymentType) {
                             PaymentType.TRIAL -> MaterialTheme.colorScheme.tertiaryContainer
                             PaymentType.AUTO_DEBIT -> MaterialTheme.colorScheme.secondaryContainer
+                            PaymentType.INSTALLMENT -> MaterialTheme.colorScheme.primaryContainer
                             else -> MaterialTheme.colorScheme.surfaceContainerHighest
                         }
                         val typeFg = when (item.paymentType) {
                             PaymentType.TRIAL -> MaterialTheme.colorScheme.onTertiaryContainer
                             PaymentType.AUTO_DEBIT -> MaterialTheme.colorScheme.onSecondaryContainer
+                            PaymentType.INSTALLMENT -> MaterialTheme.colorScheme.onPrimaryContainer
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         }
                         Surface(
@@ -388,6 +394,23 @@ private fun HistoryCard(
                                 color = typeFg,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
+                        }
+
+                        val totalInstallments = item.installmentTotal
+                        if (item.paymentType == PaymentType.INSTALLMENT && totalInstallments != null && totalInstallments >= 2) {
+                            val paidInstallments = (item.installmentPaid ?: 0).coerceIn(0, totalInstallments)
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = "$paidInstallments/$totalInstallments",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                         Surface(
                             shape = MaterialTheme.shapes.small,
@@ -520,6 +543,7 @@ private fun HistoryEditDialog(
     onDismiss: () -> Unit,
     onRequestConfirm: (newAmountMinor: Long, newPaidAtEpochMillis: Long) -> Unit
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val zone = remember { ZoneId.systemDefault() }
     val initialZdt = remember(item.id, item.paidAtEpochMillis) {
         Instant.ofEpochMilli(item.paidAtEpochMillis).atZone(zone)
@@ -547,64 +571,106 @@ private fun HistoryEditDialog(
         CurrencyOption.symbolFor(item.currencyCode)
     }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.history_edit_title),
-                fontWeight = FontWeight.SemiBold
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PaymentBadgeAvatar(
+                    title = item.title,
+                    badgeIconKey = item.badgeIconKey,
+                    badgeText = item.badgeText,
+                    badgeColorArgb = item.badgeColorArgb,
+                    size = 44.dp
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.history_edit_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = amountInput,
+                onValueChange = {
+                    amountInput = it
+                    showAmountError = false
+                },
+                label = { Text(stringResource(R.string.field_amount_label)) },
+                placeholder = { Text(stringResource(R.string.field_amount_placeholder)) },
+                trailingIcon = {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.padding(end = 8.dp)
+                    ) {
+                        Text(
+                            text = currencySymbol,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                },
+                isError = showAmountError,
+                supportingText = if (showAmountError) {
+                    { Text(stringResource(R.string.error_amount_invalid)) }
+                } else null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
 
-                OutlinedTextField(
-                    value = amountInput,
-                    onValueChange = {
-                        amountInput = it
-                        showAmountError = false
-                    },
-                    label = { Text(stringResource(R.string.field_amount_label)) },
-                    placeholder = { Text(stringResource(R.string.field_amount_placeholder)) },
-                    suffix = { Text(currencySymbol) },
-                    isError = showAmountError,
-                    supportingText = if (showAmountError) {
-                        { Text(stringResource(R.string.error_amount_invalid)) }
-                    } else null,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Surface(
                         onClick = { showDatePicker = true },
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.weight(1.3f)
+                        modifier = Modifier.weight(1.35f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Event,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
                                     text = stringResource(R.string.history_actual_date_label),
@@ -615,7 +681,7 @@ private fun HistoryEditDialog(
                                 )
                                 Text(
                                     text = formatLocalDate(pickedDate, language),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -628,19 +694,19 @@ private fun HistoryEditDialog(
                         onClick = { showTimePicker = true },
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.weight(0.9f)
+                        modifier = Modifier.weight(0.95f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Schedule,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
                                     text = stringResource(R.string.history_actual_time_label),
@@ -651,7 +717,7 @@ private fun HistoryEditDialog(
                                 )
                                 Text(
                                     text = MoneyFormat.formatTime(pickedHour, pickedMinute),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1
                                 )
@@ -659,58 +725,97 @@ private fun HistoryEditDialog(
                         }
                     }
                 }
+            }
 
-                if (showFutureError) {
+            if (showFutureError) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text(
                         text = stringResource(R.string.history_edit_future_error),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                     )
                 }
-
-                Text(
-                    text = stringResource(R.string.history_edit_schedule_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val parsedMinor = MoneyFormat.parseAmountToMinor(
-                        raw = amountInput,
-                        currencyCode = item.currencyCode,
-                        allowZero = false
-                    )
-                    val candidateMillis = ZonedDateTime.of(
-                        pickedDate,
-                        LocalTime.of(pickedHour, pickedMinute),
-                        zone
-                    ).toInstant().toEpochMilli()
-                    val isFuture = candidateMillis > System.currentTimeMillis()
 
-                    showAmountError = parsedMinor == null
-                    showFutureError = isFuture
-
-                    if (parsedMinor != null && !isFuture) {
-                        if (parsedMinor == item.amountMinor && candidateMillis == initialNormalizedMillis) {
-                            onDismiss()
-                        } else {
-                            onRequestConfirm(parsedMinor, candidateMillis)
-                        }
-                    }
-                }
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(stringResource(R.string.action_save))
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.history_edit_schedule_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+                Button(
+                    onClick = {
+                        val parsedMinor = MoneyFormat.parseAmountToMinor(
+                            raw = amountInput,
+                            currencyCode = item.currencyCode,
+                            allowZero = false
+                        )
+                        val candidateMillis = ZonedDateTime.of(
+                            pickedDate,
+                            LocalTime.of(pickedHour, pickedMinute),
+                            zone
+                        ).toInstant().toEpochMilli()
+                        val isFuture = candidateMillis > System.currentTimeMillis()
+
+                        showAmountError = parsedMinor == null
+                        showFutureError = isFuture
+
+                        if (parsedMinor != null && !isFuture) {
+                            if (parsedMinor == item.amountMinor && candidateMillis == initialNormalizedMillis) {
+                                onDismiss()
+                            } else {
+                                onRequestConfirm(parsedMinor, candidateMillis)
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .height(48.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_save),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
-    )
+    }
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(

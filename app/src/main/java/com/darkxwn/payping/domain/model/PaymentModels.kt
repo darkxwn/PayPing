@@ -166,6 +166,8 @@ data class PaymentHistory(
     val badgeIconKey: String? = null,
     val badgeText: String? = null,
     val badgeColorArgb: Long = BaseAccentColor.DEFAULT_ARGB,
+    val installmentPaid: Int? = null,
+    val installmentTotal: Int? = null,
     val previousDueDate: LocalDate? = null,
     val nextDueDateAfterPayment: LocalDate? = null,
     val rateToUsd: Double? = null

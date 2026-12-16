@@ -4,12 +4,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -179,14 +178,20 @@ fun RemindersScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.padding(bottom = bottomBarClearance)
             ) {
-                AnimatedVisibility(
-                    visible = isCreateMenuExpanded,
-                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom) + scaleIn(initialScale = 0.85f),
-                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Bottom) + scaleOut(targetScale = 0.85f)
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    AnimatedVisibility(
+                        visible = isCreateMenuExpanded,
+                        enter = expandHorizontally(
+                            expandFrom = Alignment.End,
+                            animationSpec = tween(durationMillis = 220, delayMillis = 40)
+                        ) + fadeIn(animationSpec = tween(durationMillis = 180, delayMillis = 40)),
+                        exit = shrinkHorizontally(
+                            shrinkTowards = Alignment.End,
+                            animationSpec = tween(durationMillis = 160)
+                        ) + fadeOut(animationSpec = tween(durationMillis = 140))
                     ) {
                         FabSpeedDialItem(
                             label = stringResource(R.string.create_from_template_title),
@@ -196,6 +201,18 @@ fun RemindersScreen(
                                 showTemplatePickerSheet = true
                             }
                         )
+                    }
+                    AnimatedVisibility(
+                        visible = isCreateMenuExpanded,
+                        enter = expandHorizontally(
+                            expandFrom = Alignment.End,
+                            animationSpec = tween(durationMillis = 200)
+                        ) + fadeIn(animationSpec = tween(durationMillis = 160)),
+                        exit = shrinkHorizontally(
+                            shrinkTowards = Alignment.End,
+                            animationSpec = tween(durationMillis = 160)
+                        ) + fadeOut(animationSpec = tween(durationMillis = 140))
+                    ) {
                         FabSpeedDialItem(
                             label = stringResource(R.string.create_manual_title),
                             icon = Icons.Rounded.Edit,
@@ -807,11 +824,13 @@ private fun ReminderCard(
                         val typeBg = when (reminder.paymentType) {
                             PaymentType.TRIAL -> MaterialTheme.colorScheme.tertiaryContainer
                             PaymentType.AUTO_DEBIT -> MaterialTheme.colorScheme.secondaryContainer
+                            PaymentType.INSTALLMENT -> MaterialTheme.colorScheme.primaryContainer
                             else -> MaterialTheme.colorScheme.surfaceContainerHighest
                         }
                         val typeFg = when (reminder.paymentType) {
                             PaymentType.TRIAL -> MaterialTheme.colorScheme.onTertiaryContainer
                             PaymentType.AUTO_DEBIT -> MaterialTheme.colorScheme.onSecondaryContainer
+                            PaymentType.INSTALLMENT -> MaterialTheme.colorScheme.onPrimaryContainer
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         }
                         Surface(
@@ -823,8 +842,29 @@ private fun ReminderCard(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = typeFg,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
+                        }
+
+                        val totalInstallments = reminder.installmentTotal
+                        if (reminder.paymentType == PaymentType.INSTALLMENT && totalInstallments != null && totalInstallments >= 2) {
+                            val paidInstallments = (reminder.installmentPaid ?: 0).coerceIn(0, totalInstallments)
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = "$paidInstallments/$totalInstallments",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
                         }
 
                         Surface(

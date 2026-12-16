@@ -16,6 +16,7 @@ import com.darkxwn.payping.domain.model.CategoryCatalog
 import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
+import com.darkxwn.payping.domain.model.PaymentType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -150,14 +151,29 @@ class PaymentRepository(
             val domain = entity.toDomain()
             previousReminder = domain
             val resolvedAmountMinor = overrideAmountMinor?.takeIf { it > 0L } ?: domain.amountMinor
+            val totalInstallments = domain.installmentTotal?.takeIf { it >= 2 }
+            val isInstallment = domain.paymentType == PaymentType.INSTALLMENT && totalInstallments != null
+            val nextInstallmentPaid = if (isInstallment) {
+                val paidBefore = (domain.installmentPaid ?: 0).coerceIn(0, totalInstallments!! - 1)
+                paidBefore + 1
+            } else {
+                null
+            }
+            val isFinalInstallment = isInstallment &&
+                nextInstallmentPaid != null &&
+                nextInstallmentPaid >= totalInstallments!!
 
-            nextDueDate = RecurrenceCalculator.nextDueDate(
-                currentDueDate = domain.dueDate,
-                recurrence = domain.recurrence,
-                anchorDayOfMonth = domain.anchorDayOfMonth,
-                intervalCount = domain.recurrenceIntervalCount,
-                intervalUnit = domain.recurrenceIntervalUnit
-            )
+            nextDueDate = if (isFinalInstallment) {
+                null
+            } else {
+                RecurrenceCalculator.nextDueDate(
+                    currentDueDate = domain.dueDate,
+                    recurrence = domain.recurrence,
+                    anchorDayOfMonth = domain.anchorDayOfMonth,
+                    intervalCount = domain.recurrenceIntervalCount,
+                    intervalUnit = domain.recurrenceIntervalUnit
+                )
+            }
 
             historyDao.insert(
                 PaymentHistoryEntity(
@@ -178,6 +194,8 @@ class PaymentRepository(
                     badgeIconKey = domain.badgeIconKey,
                     badgeText = domain.badgeText,
                     badgeColorArgb = domain.badgeColorArgb,
+                    installmentPaid = nextInstallmentPaid,
+                    installmentTotal = if (isInstallment) totalInstallments else null,
                     previousDueDateEpochDay = domain.dueDate.toEpochDay(),
                     nextDueDateAfterPaymentEpochDay = nextDueDate?.toEpochDay()
                 )
@@ -187,6 +205,7 @@ class PaymentRepository(
             if (targetDate != null) {
                 val advanced = domain.copy(
                     dueDate = targetDate,
+                    installmentPaid = nextInstallmentPaid ?: domain.installmentPaid,
                     updatedAtEpochMillis = now
                 )
                 reminderDao.update(advanced.toEntity())
