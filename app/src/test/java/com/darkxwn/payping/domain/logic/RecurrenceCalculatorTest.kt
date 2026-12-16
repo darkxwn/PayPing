@@ -1,5 +1,6 @@
 package com.darkxwn.payping.domain.logic
 
+import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -60,5 +61,50 @@ class RecurrenceCalculatorTest {
 
         val y2028 = RecurrenceCalculator.nextDueDate(LocalDate.of(2027, 2, 28), RecurrenceType.YEARLY, anchorDayOfMonth = 29)
         assertEquals(LocalDate.of(2028, 2, 29), y2028)
+    }
+
+    @Test
+    fun period_advancesByCustomDaysMonthsAndYears() {
+        val start = LocalDate.of(2026, 1, 31)
+        assertEquals(
+            LocalDate.of(2026, 4, 30),
+            RecurrenceCalculator.nextDueDate(
+                currentDueDate = start,
+                recurrence = RecurrenceType.PERIOD,
+                anchorDayOfMonth = 31,
+                intervalCount = 3,
+                intervalUnit = PeriodUnit.MONTHS
+            )
+        )
+        assertEquals(
+            LocalDate.of(2026, 7, 31),
+            RecurrenceCalculator.nextDueDate(
+                currentDueDate = LocalDate.of(2026, 4, 30),
+                recurrence = RecurrenceType.PERIOD,
+                anchorDayOfMonth = 31,
+                intervalCount = 3,
+                intervalUnit = PeriodUnit.MONTHS
+            )
+        )
+        assertEquals(
+            LocalDate.of(2026, 2, 14),
+            RecurrenceCalculator.nextDueDate(
+                currentDueDate = start,
+                recurrence = RecurrenceType.PERIOD,
+                anchorDayOfMonth = 31,
+                intervalCount = 14,
+                intervalUnit = PeriodUnit.DAYS
+            )
+        )
+        assertEquals(
+            LocalDate.of(2027, 1, 31),
+            RecurrenceCalculator.nextDueDate(
+                currentDueDate = start,
+                recurrence = RecurrenceType.PERIOD,
+                anchorDayOfMonth = 31,
+                intervalCount = 1,
+                intervalUnit = PeriodUnit.YEARS
+            )
+        )
     }
 }

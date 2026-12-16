@@ -20,9 +20,12 @@ data class PaymentTemplate(
     val badgeIconKey: String? = null,
     val badgeColorArgb: Long = BaseAccentColor.DEFAULT_ARGB,
     val recurrence: String = RecurrenceType.MONTHLY.name,
+    val recurrenceIntervalCount: Int = 1,
+    val recurrenceIntervalUnit: String = PeriodUnit.MONTHS.name,
     val remindDaysBefore: List<Int> = ReminderConstants.DEFAULT_REMIND_DAYS,
     val isVariableAmount: Boolean = false,
-    val serviceLink: String = ""
+    val serviceLink: String = "",
+    val linkedAppPackage: String = ""
 ) {
     fun localizedTitle(languageTag: String): String =
         if (languageTag.equals("ru", ignoreCase = true)) titleRu else titleEn
@@ -35,6 +38,16 @@ data class PaymentTemplate(
     fun resolvedRecurrence(): RecurrenceType =
         RecurrenceType.entries.firstOrNull { it.name.equals(recurrence, ignoreCase = true) }
             ?: RecurrenceType.MONTHLY
+
+    fun resolvedIntervalUnit(): PeriodUnit =
+        PeriodUnit.entries.firstOrNull { it.name.equals(recurrenceIntervalUnit, ignoreCase = true) }
+            ?: PeriodUnit.MONTHS
+
+    fun resolvedServiceLink(): String =
+        if (ServiceLinkUtils.isAppLink(serviceLink)) "" else serviceLink.trim()
+
+    fun resolvedLinkedAppPackage(): String =
+        linkedAppPackage.trim().ifEmpty { ServiceLinkUtils.extractPackageName(serviceLink).orEmpty() }
 
     fun matchesQuery(query: String): Boolean {
         val q = query.trim()

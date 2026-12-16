@@ -9,8 +9,10 @@ import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PaymentType
+import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ReminderConstants
+import com.darkxwn.payping.domain.model.ServiceLinkUtils
 import java.time.LocalDate
 import java.util.UUID
 
@@ -47,6 +49,9 @@ data class PaymentReminderEntity(
     val isArchived: Boolean = false,
     val isVariableAmount: Boolean = false,
     val serviceLink: String = "",
+    val linkedAppPackage: String = "",
+    val recurrenceIntervalCount: Int = 1,
+    val recurrenceIntervalUnit: String = PeriodUnit.MONTHS.name,
     val installmentPaid: Int? = null,
     val installmentTotal: Int? = null,
     val anchorDayOfMonth: Int,
@@ -68,6 +73,8 @@ data class PaymentHistoryEntity(
     val paidAtEpochMillis: Long,
     val note: String,
     val recurrence: String,
+    val recurrenceIntervalCount: Int = 1,
+    val recurrenceIntervalUnit: String = PeriodUnit.MONTHS.name,
     val paymentType: String = PaymentType.MANUAL.name,
     val categoryUid: String = BuiltInCategory.OTHER.uid,
     val badgeIconKey: String? = null,
@@ -110,6 +117,14 @@ fun PaymentReminderEntity.toDomain(): PaymentReminder {
         it.name.equals(recurrence, ignoreCase = true)
     } ?: RecurrenceType.ONCE
 
+    val parsedIntervalUnit = PeriodUnit.entries.firstOrNull {
+        it.name.equals(recurrenceIntervalUnit, ignoreCase = true)
+    } ?: PeriodUnit.MONTHS
+
+    val legacyPkg = ServiceLinkUtils.extractPackageName(serviceLink)
+    val resolvedLink = if (legacyPkg != null) "" else serviceLink
+    val resolvedPkg = linkedAppPackage.takeIf { it.isNotBlank() } ?: legacyPkg.orEmpty()
+
     return PaymentReminder(
         id = id,
         uid = uid.ifBlank { UUID.randomUUID().toString() },
@@ -120,6 +135,8 @@ fun PaymentReminderEntity.toDomain(): PaymentReminder {
         notifyHour = notifyHour.coerceIn(0, 23),
         notifyMinute = notifyMinute.coerceIn(0, 59),
         recurrence = parsedRecurrence,
+        recurrenceIntervalCount = recurrenceIntervalCount.coerceIn(1, 365),
+        recurrenceIntervalUnit = parsedIntervalUnit,
         remindDaysBefore = parsedDays,
         note = note,
         paymentType = PaymentType.fromRaw(paymentType),
@@ -129,7 +146,8 @@ fun PaymentReminderEntity.toDomain(): PaymentReminder {
         badgeColorArgb = BaseAccentColor.normalizeOpaqueArgb(badgeColorArgb),
         isArchived = isArchived,
         isVariableAmount = isVariableAmount,
-        serviceLink = serviceLink,
+        serviceLink = resolvedLink,
+        linkedAppPackage = resolvedPkg,
         installmentPaid = installmentPaid,
         installmentTotal = installmentTotal,
         anchorDayOfMonth = anchorDayOfMonth.coerceIn(1, 31),
@@ -163,6 +181,9 @@ fun PaymentReminder.toEntity(): PaymentReminderEntity = PaymentReminderEntity(
     isArchived = isArchived,
     isVariableAmount = isVariableAmount,
     serviceLink = serviceLink.trim(),
+    linkedAppPackage = linkedAppPackage.trim(),
+    recurrenceIntervalCount = recurrenceIntervalCount.coerceIn(1, 365),
+    recurrenceIntervalUnit = recurrenceIntervalUnit.name,
     installmentPaid = installmentPaid,
     installmentTotal = installmentTotal,
     anchorDayOfMonth = anchorDayOfMonth.coerceIn(1, 31),
@@ -174,6 +195,10 @@ fun PaymentHistoryEntity.toDomain(): PaymentHistory {
     val parsedRecurrence = RecurrenceType.entries.firstOrNull {
         it.name.equals(recurrence, ignoreCase = true)
     } ?: RecurrenceType.ONCE
+
+    val parsedIntervalUnit = PeriodUnit.entries.firstOrNull {
+        it.name.equals(recurrenceIntervalUnit, ignoreCase = true)
+    } ?: PeriodUnit.MONTHS
 
     return PaymentHistory(
         id = id,
@@ -187,6 +212,8 @@ fun PaymentHistoryEntity.toDomain(): PaymentHistory {
         paidAtEpochMillis = paidAtEpochMillis,
         note = note,
         recurrence = parsedRecurrence,
+        recurrenceIntervalCount = recurrenceIntervalCount.coerceIn(1, 365),
+        recurrenceIntervalUnit = parsedIntervalUnit,
         paymentType = PaymentType.fromRaw(paymentType),
         categoryUid = categoryUid.ifBlank { BuiltInCategory.OTHER.uid },
         badgeIconKey = badgeIconKey?.takeIf { it.isNotBlank() },
@@ -210,6 +237,8 @@ fun PaymentHistory.toEntity(): PaymentHistoryEntity = PaymentHistoryEntity(
     paidAtEpochMillis = paidAtEpochMillis,
     note = note.trim(),
     recurrence = recurrence.name,
+    recurrenceIntervalCount = recurrenceIntervalCount.coerceIn(1, 365),
+    recurrenceIntervalUnit = recurrenceIntervalUnit.name,
     paymentType = paymentType.name,
     categoryUid = categoryUid.ifBlank { BuiltInCategory.OTHER.uid },
     badgeIconKey = badgeIconKey?.takeIf { it.isNotBlank() },

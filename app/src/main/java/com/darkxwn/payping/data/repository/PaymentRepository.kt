@@ -154,7 +154,9 @@ class PaymentRepository(
             nextDueDate = RecurrenceCalculator.nextDueDate(
                 currentDueDate = domain.dueDate,
                 recurrence = domain.recurrence,
-                anchorDayOfMonth = domain.anchorDayOfMonth
+                anchorDayOfMonth = domain.anchorDayOfMonth,
+                intervalCount = domain.recurrenceIntervalCount,
+                intervalUnit = domain.recurrenceIntervalUnit
             )
 
             historyDao.insert(
@@ -169,6 +171,8 @@ class PaymentRepository(
                     paidAtEpochMillis = now,
                     note = domain.note,
                     recurrence = domain.recurrence.name,
+                    recurrenceIntervalCount = domain.recurrenceIntervalCount,
+                    recurrenceIntervalUnit = domain.recurrenceIntervalUnit.name,
                     paymentType = domain.paymentType.name,
                     categoryUid = domain.categoryUid,
                     badgeIconKey = domain.badgeIconKey,

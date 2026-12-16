@@ -18,8 +18,10 @@ import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PaymentType
+import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ReminderConstants
+import com.darkxwn.payping.domain.model.ServiceLinkUtils
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -103,6 +105,9 @@ data class BackupReminderDto(
     val isArchived: Boolean = false,
     val isVariableAmount: Boolean = false,
     val serviceLink: String = "",
+    val linkedAppPackage: String = "",
+    val recurrenceIntervalCount: Int = 1,
+    val recurrenceIntervalUnit: String? = null,
     val installmentPaid: Int? = null,
     val installmentTotal: Int? = null,
     val anchorDayOfMonth: Int? = null,
@@ -122,6 +127,8 @@ data class BackupHistoryDto(
     val paidAtEpochMillis: Long,
     val note: String = "",
     val recurrence: String = RecurrenceType.ONCE.name,
+    val recurrenceIntervalCount: Int = 1,
+    val recurrenceIntervalUnit: String? = null,
     val paymentType: String? = null,
     val categoryUid: String? = null,
     val badgeIconKey: String? = null,
@@ -222,6 +229,9 @@ object BackupSerializer {
                     isArchived = reminder.isArchived,
                     isVariableAmount = reminder.isVariableAmount,
                     serviceLink = reminder.serviceLink,
+                    linkedAppPackage = reminder.linkedAppPackage,
+                    recurrenceIntervalCount = reminder.recurrenceIntervalCount,
+                    recurrenceIntervalUnit = reminder.recurrenceIntervalUnit.name,
                     installmentPaid = reminder.installmentPaid,
                     installmentTotal = reminder.installmentTotal,
                     anchorDayOfMonth = reminder.anchorDayOfMonth,
@@ -241,6 +251,8 @@ object BackupSerializer {
                     paidAtEpochMillis = item.paidAtEpochMillis,
                     note = item.note,
                     recurrence = item.recurrence.name,
+                    recurrenceIntervalCount = item.recurrenceIntervalCount,
+                    recurrenceIntervalUnit = item.recurrenceIntervalUnit.name,
                     paymentType = item.paymentType.name,
                     categoryUid = item.categoryUid,
                     badgeIconKey = item.badgeIconKey,
@@ -334,6 +346,10 @@ object BackupSerializer {
                 .sorted()
                 .ifEmpty { ReminderConstants.DEFAULT_REMIND_DAYS }
 
+            val legacyPkg = ServiceLinkUtils.extractPackageName(dto.serviceLink)
+            val resolvedLink = if (legacyPkg != null) "" else dto.serviceLink.trim()
+            val resolvedPkg = dto.linkedAppPackage.trim().ifEmpty { legacyPkg.orEmpty() }
+
             PaymentReminder(
                 id = 0L,
                 uid = dto.uid?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString(),
@@ -344,6 +360,8 @@ object BackupSerializer {
                 notifyHour = dto.notifyHour.coerceIn(0, 23),
                 notifyMinute = dto.notifyMinute.coerceIn(0, 59),
                 recurrence = recurrence,
+                recurrenceIntervalCount = dto.recurrenceIntervalCount.coerceIn(1, 365),
+                recurrenceIntervalUnit = enumValueOrNull<PeriodUnit>(dto.recurrenceIntervalUnit) ?: PeriodUnit.MONTHS,
                 remindDaysBefore = remindDays,
                 note = dto.note.trim(),
                 paymentType = PaymentType.fromRaw(dto.paymentType),
@@ -353,7 +371,8 @@ object BackupSerializer {
                 badgeColorArgb = BaseAccentColor.normalizeOpaqueArgb(dto.badgeColorArgb),
                 isArchived = dto.isArchived,
                 isVariableAmount = dto.isVariableAmount,
-                serviceLink = dto.serviceLink.trim(),
+                serviceLink = resolvedLink,
+                linkedAppPackage = resolvedPkg,
                 installmentPaid = dto.installmentPaid,
                 installmentTotal = dto.installmentTotal,
                 anchorDayOfMonth = (dto.anchorDayOfMonth ?: dueDate.dayOfMonth).coerceIn(1, 31),
@@ -381,6 +400,8 @@ object BackupSerializer {
                 paidAtEpochMillis = dto.paidAtEpochMillis,
                 note = dto.note.trim(),
                 recurrence = recurrence,
+                recurrenceIntervalCount = dto.recurrenceIntervalCount.coerceIn(1, 365),
+                recurrenceIntervalUnit = enumValueOrNull<PeriodUnit>(dto.recurrenceIntervalUnit) ?: PeriodUnit.MONTHS,
                 paymentType = PaymentType.fromRaw(dto.paymentType),
                 categoryUid = dto.categoryUid?.takeIf { it.isNotBlank() } ?: BuiltInCategory.OTHER.uid,
                 badgeIconKey = dto.badgeIconKey?.takeIf { it.isNotBlank() },

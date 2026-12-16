@@ -9,7 +9,14 @@ enum class RecurrenceType {
     DAILY,
     WEEKLY,
     MONTHLY,
-    YEARLY
+    YEARLY,
+    PERIOD
+}
+
+enum class PeriodUnit {
+    DAYS,
+    MONTHS,
+    YEARS
 }
 
 enum class AppThemeMode {
@@ -130,6 +137,9 @@ data class PaymentReminder(
     val isArchived: Boolean = false,
     val isVariableAmount: Boolean = false,
     val serviceLink: String = "",
+    val linkedAppPackage: String = "",
+    val recurrenceIntervalCount: Int = 1,
+    val recurrenceIntervalUnit: PeriodUnit = PeriodUnit.MONTHS,
     val installmentPaid: Int? = null,
     val installmentTotal: Int? = null,
     val anchorDayOfMonth: Int = dueDate.dayOfMonth,
@@ -149,6 +159,8 @@ data class PaymentHistory(
     val paidAtEpochMillis: Long,
     val note: String = "",
     val recurrence: RecurrenceType = RecurrenceType.ONCE,
+    val recurrenceIntervalCount: Int = 1,
+    val recurrenceIntervalUnit: PeriodUnit = PeriodUnit.MONTHS,
     val paymentType: PaymentType = PaymentType.MANUAL,
     val categoryUid: String = BuiltInCategory.OTHER.uid,
     val badgeIconKey: String? = null,

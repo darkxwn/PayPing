@@ -262,7 +262,7 @@ fun PayPingAppScreen(
     // Liquid Glass never applies when the bottom bar is pinned.
     val bottomBarGlassLevel = if (isFloatingBottomBar) settings.liquidGlassLevel else LiquidGlassLevel.NONE
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val floatingClearance = if (isFloatingBottomBar) 92.dp + navBottomInset else 0.dp
+    val floatingClearance = if (isFloatingBottomBar) 84.dp + navBottomInset else 0.dp
 
     val navigateToTab: (TopTab) -> Unit = { tab ->
         navController.navigate(tab.route) {
@@ -571,7 +571,7 @@ fun PayPingAppScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)
                 )
             }
         }

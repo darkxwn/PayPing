@@ -301,10 +301,12 @@
     <string name="remind_picker_title">Напомнить заранее</string>
     <string name="remind_none_label">Не выбрано</string>
 
-    <string name="field_service_link_label">Ссылка или приложение</string>
-    <string name="field_service_link_placeholder">https://… или выберите приложение</string>
+    <string name="field_service_link_label">Ссылка</string>
+    <string name="field_service_link_placeholder">https://…</string>
     <string name="action_choose_app">Выбрать приложение</string>
     <string name="action_bind_app_short">Приложение</string>
+    <string name="field_linked_app_label">Приложение</string>
+    <string name="field_linked_app_none">Не привязано</string>
     <string name="action_clear_link">Очистить</string>
     <string name="app_picker_title">Привязка приложения</string>
     <string name="app_picker_search">Поиск установленного приложения…</string>
@@ -330,4 +332,18 @@
     <string name="history_edit_schedule_hint">Обновит только запись в истории и не повлияет на график будущих списаний.</string>
     <string name="history_edit_confirm_title">Подтвердить изменения?</string>
     <string name="history_edit_confirm_body">Обновить «%1$s»?\nСумма: %2$s → %3$s\nОплата: %4$s → %5$s</string>
+
+    <string name="recurrence_period">На период</string>
+    <string name="recurrence_period_hint">Например: 1 мес., 3 мес., 6 мес. или год</string>
+    <string name="field_period_duration_label">Длительность периода</string>
+    <string name="period_picker_title">Длительность периода</string>
+    <string name="period_custom_label">Своя длительность</string>
+    <string name="period_count_label">Количество</string>
+    <string name="period_unit_days">Дни</string>
+    <string name="period_unit_months">Месяцы</string>
+    <string name="period_unit_years">Годы</string>
+    <string name="period_display_days">На %1$d дн.</string>
+    <string name="period_display_months">На %1$d мес.</string>
+    <string name="period_display_year_one">На 1 год</string>
+    <string name="period_display_years">На %1$d г.</string>
 </resources>

@@ -301,10 +301,12 @@
     <string name="remind_picker_title">Remind in advance</string>
     <string name="remind_none_label">None</string>
 
-    <string name="field_service_link_label">Link or app</string>
-    <string name="field_service_link_placeholder">https://… or choose an app</string>
+    <string name="field_service_link_label">Link</string>
+    <string name="field_service_link_placeholder">https://…</string>
     <string name="action_choose_app">Bind app</string>
     <string name="action_bind_app_short">App</string>
+    <string name="field_linked_app_label">Bound app</string>
+    <string name="field_linked_app_none">Not bound</string>
     <string name="action_clear_link">Clear</string>
     <string name="app_picker_title">Bind app</string>
     <string name="app_picker_search">Search installed apps…</string>
@@ -330,4 +332,18 @@
     <string name="history_edit_schedule_hint">Updates only this history record and does not change future scheduled dates.</string>
     <string name="history_edit_confirm_title">Confirm changes?</string>
     <string name="history_edit_confirm_body">Update «%1$s»?\nAmount: %2$s → %3$s\nPaid: %4$s → %5$s</string>
+
+    <string name="recurrence_period">For a period</string>
+    <string name="recurrence_period_hint">e.g. 1 month, 3 months, 6 months, or 1 year</string>
+    <string name="field_period_duration_label">Period duration</string>
+    <string name="period_picker_title">Period duration</string>
+    <string name="period_custom_label">Custom duration</string>
+    <string name="period_count_label">Count</string>
+    <string name="period_unit_days">Days</string>
+    <string name="period_unit_months">Months</string>
+    <string name="period_unit_years">Years</string>
+    <string name="period_display_days">For %1$d d</string>
+    <string name="period_display_months">For %1$d mo</string>
+    <string name="period_display_year_one">For 1 year</string>
+    <string name="period_display_years">For %1$d yr</string>
 </resources>

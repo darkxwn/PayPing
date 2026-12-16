@@ -78,7 +78,7 @@ import com.darkxwn.payping.ui.components.formatDateTimeMillis
 import com.darkxwn.payping.ui.components.formatLocalDate
 import com.darkxwn.payping.ui.components.legibleCategoryAccentColor
 import com.darkxwn.payping.ui.components.paymentTypeLabel
-import com.darkxwn.payping.ui.components.recurrenceLabel
+import com.darkxwn.payping.ui.components.recurrenceDisplayLabel
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
 import java.time.Instant
 import java.time.LocalDate
@@ -448,7 +448,11 @@ private fun HistoryCard(
                         )
                         HistoryMetaBadge(
                             icon = Icons.Rounded.EventRepeat,
-                            text = recurrenceLabel(item.recurrence)
+                            text = recurrenceDisplayLabel(
+                                recurrence = item.recurrence,
+                                intervalCount = item.recurrenceIntervalCount,
+                                intervalUnit = item.recurrenceIntervalUnit
+                            )
                         )
                     }
                     HistoryMetaBadge(

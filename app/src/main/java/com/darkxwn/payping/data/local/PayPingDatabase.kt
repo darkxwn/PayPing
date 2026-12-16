@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PaymentHistoryEntity::class,
         PaymentCategoryEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class PayPingDatabase : RoomDatabase() {
@@ -66,6 +66,23 @@ abstract class PayPingDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE payment_reminders ADD COLUMN linkedAppPackage TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE payment_reminders ADD COLUMN recurrenceIntervalCount INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE payment_reminders ADD COLUMN recurrenceIntervalUnit TEXT NOT NULL DEFAULT 'MONTHS'")
+                db.execSQL(
+                    """
+                    UPDATE payment_reminders
+                    SET linkedAppPackage = TRIM(SUBSTR(serviceLink, 5)), serviceLink = ''
+                    WHERE LOWER(serviceLink) LIKE 'app:%'
+                    """.trimIndent()
+                )
+                db.execSQL("ALTER TABLE payment_history ADD COLUMN recurrenceIntervalCount INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE payment_history ADD COLUMN recurrenceIntervalUnit TEXT NOT NULL DEFAULT 'MONTHS'")
+            }
+        }
+
         @Volatile
         private var instance: PayPingDatabase? = null
 
@@ -76,7 +93,7 @@ abstract class PayPingDatabase : RoomDatabase() {
                     PayPingDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                     .build()
                     .also { instance = it }

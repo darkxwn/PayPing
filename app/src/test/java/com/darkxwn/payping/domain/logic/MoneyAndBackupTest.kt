@@ -18,6 +18,7 @@ import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PaymentType
+import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ServiceBadgeCatalog
 import org.junit.Assert.assertEquals
@@ -95,9 +96,13 @@ class MoneyAndBackupTest {
                 dueDate = LocalDate.of(2026, 12, 5),
                 notifyHour = 10,
                 notifyMinute = 0,
-                recurrence = RecurrenceType.MONTHLY,
+                recurrence = RecurrenceType.PERIOD,
+                recurrenceIntervalCount = 6,
+                recurrenceIntervalUnit = PeriodUnit.MONTHS,
                 remindDaysBefore = listOf(0),
                 isVariableAmount = true,
+                serviceLink = "https://example.com/pay",
+                linkedAppPackage = "com.example.app",
                 anchorDayOfMonth = 5
             )
         )
@@ -174,6 +179,11 @@ class MoneyAndBackupTest {
         assertEquals("sber", decoded.reminders[0].badgeIconKey)
         assertTrue(decoded.reminders[1].isVariableAmount)
         assertEquals(0L, decoded.reminders[1].amountMinor)
+        assertEquals("https://example.com/pay", decoded.reminders[1].serviceLink)
+        assertEquals("com.example.app", decoded.reminders[1].linkedAppPackage)
+        assertEquals(RecurrenceType.PERIOD, decoded.reminders[1].recurrence)
+        assertEquals(6, decoded.reminders[1].recurrenceIntervalCount)
+        assertEquals(PeriodUnit.MONTHS, decoded.reminders[1].recurrenceIntervalUnit)
         assertEquals(1, decoded.history.size)
         assertEquals("rem-rent-1", decoded.history[0].reminderUid)
         assertEquals(LocalDate.of(2026, 12, 1), decoded.history[0].nextDueDateAfterPayment)

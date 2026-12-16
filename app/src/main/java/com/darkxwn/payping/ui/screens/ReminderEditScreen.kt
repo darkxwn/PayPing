@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.NotificationsNone
@@ -82,9 +83,9 @@ import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PaymentTemplateCatalog
 import com.darkxwn.payping.domain.model.PaymentType
+import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ReminderConstants
-import com.darkxwn.payping.domain.model.ServiceLinkUtils
 import com.darkxwn.payping.ui.components.AppPackagePickerSheet
 import com.darkxwn.payping.ui.components.CategoryBadgeAvatar
 import com.darkxwn.payping.ui.components.CategoryPickerSheet
@@ -92,12 +93,14 @@ import com.darkxwn.payping.ui.components.CircularGlassIconButton
 import com.darkxwn.payping.ui.components.CurrencyPickerSheet
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
+import com.darkxwn.payping.ui.components.PeriodDurationPickerSheet
 import com.darkxwn.payping.ui.components.RecurrencePickerSheet
 import com.darkxwn.payping.ui.components.RemindDaysPickerSheet
 import com.darkxwn.payping.ui.components.ServiceBadgePickerSheet
 import com.darkxwn.payping.ui.components.formatLocalDate
 import com.darkxwn.payping.ui.components.paymentTypeLabel
-import com.darkxwn.payping.ui.components.recurrenceLabel
+import com.darkxwn.payping.ui.components.periodDurationLabel
+import com.darkxwn.payping.ui.components.recurrenceDisplayLabel
 import com.darkxwn.payping.ui.components.remindDayChipLabel
 import com.darkxwn.payping.ui.components.resolveInstalledAppLabel
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
@@ -152,6 +155,7 @@ fun ReminderEditScreen(
     var isArchived by rememberSaveable(reminderId, templateId) { mutableStateOf(false) }
     var isVariableAmount by rememberSaveable(reminderId, templateId) { mutableStateOf(false) }
     var serviceLink by rememberSaveable(reminderId, templateId) { mutableStateOf("") }
+    var linkedAppPackage by rememberSaveable(reminderId, templateId) { mutableStateOf("") }
     var dueDateEpochDay by rememberSaveable(reminderId, templateId) {
         mutableStateOf(LocalDate.now().toEpochDay())
     }
@@ -163,6 +167,12 @@ fun ReminderEditScreen(
     }
     var recurrenceName by rememberSaveable(reminderId, templateId) {
         mutableStateOf(RecurrenceType.MONTHLY.name)
+    }
+    var recurrenceIntervalCount by rememberSaveable(reminderId, templateId) {
+        mutableIntStateOf(3)
+    }
+    var recurrenceIntervalUnitName by rememberSaveable(reminderId, templateId) {
+        mutableStateOf(PeriodUnit.MONTHS.name)
     }
     var selectedDaysCsv by rememberSaveable(reminderId, templateId) {
         mutableStateOf(ReminderConstants.DEFAULT_REMIND_DAYS.joinToString(","))
@@ -179,6 +189,7 @@ fun ReminderEditScreen(
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showBadgePicker by remember { mutableStateOf(false) }
     var showRecurrencePicker by remember { mutableStateOf(false) }
+    var showPeriodDurationPicker by remember { mutableStateOf(false) }
     var showRemindDaysPicker by remember { mutableStateOf(false) }
     var showAppPicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -201,10 +212,13 @@ fun ReminderEditScreen(
                     isArchived = existing.isArchived
                     isVariableAmount = existing.isVariableAmount
                     serviceLink = existing.serviceLink
+                    linkedAppPackage = existing.linkedAppPackage
                     dueDateEpochDay = existing.dueDate.toEpochDay()
                     notifyHour = existing.notifyHour
                     notifyMinute = existing.notifyMinute
                     recurrenceName = existing.recurrence.name
+                    recurrenceIntervalCount = existing.recurrenceIntervalCount.coerceIn(1, 365)
+                    recurrenceIntervalUnitName = existing.recurrenceIntervalUnit.name
                     selectedDaysCsv = existing.remindDaysBefore.joinToString(",")
                     note = existing.note
                     createdAtMillis = existing.createdAtEpochMillis
@@ -226,8 +240,11 @@ fun ReminderEditScreen(
                     badgeColorArgb = tpl.badgeColorArgb
                     hasCustomBadgeColor = true
                     isVariableAmount = tpl.isVariableAmount
-                    serviceLink = tpl.serviceLink
+                    serviceLink = tpl.resolvedServiceLink()
+                    linkedAppPackage = tpl.resolvedLinkedAppPackage()
                     recurrenceName = tpl.resolvedRecurrence().name
+                    recurrenceIntervalCount = tpl.recurrenceIntervalCount.coerceIn(1, 365)
+                    recurrenceIntervalUnitName = tpl.resolvedIntervalUnit().name
                     val days = tpl.remindDaysBefore.ifEmpty { ReminderConstants.DEFAULT_REMIND_DAYS }
                     selectedDaysCsv = days.joinToString(",")
                 }
@@ -238,6 +255,7 @@ fun ReminderEditScreen(
 
     val dueDate = LocalDate.ofEpochDay(dueDateEpochDay)
     val recurrence = RecurrenceType.valueOf(recurrenceName)
+    val recurrenceIntervalUnit = PeriodUnit.valueOf(recurrenceIntervalUnitName)
     val paymentType = PaymentType.fromRaw(paymentTypeName)
     val resolvedCategory = remember(categoryUid, customCategories, langTag) {
         CategoryCatalog.resolve(categoryUid, customCategories, langTag)
@@ -275,6 +293,8 @@ fun ReminderEditScreen(
                     notifyHour = notifyHour,
                     notifyMinute = notifyMinute,
                     recurrence = recurrence,
+                    recurrenceIntervalCount = recurrenceIntervalCount.coerceIn(1, 365),
+                    recurrenceIntervalUnit = recurrenceIntervalUnit,
                     remindDaysBefore = selectedDays.sorted(),
                     note = note.trim(),
                     paymentType = paymentType,
@@ -285,6 +305,7 @@ fun ReminderEditScreen(
                     isArchived = isArchived,
                     isVariableAmount = isVariableAmount,
                     serviceLink = serviceLink.trim(),
+                    linkedAppPackage = linkedAppPackage.trim(),
                     anchorDayOfMonth = dueDate.dayOfMonth,
                     createdAtEpochMillis = createdAtMillis
                 )
@@ -702,7 +723,11 @@ fun ReminderEditScreen(
                             color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                         ) {
                             Text(
-                                text = recurrenceLabel(recurrence),
+                                text = recurrenceDisplayLabel(
+                                    recurrence = recurrence,
+                                    intervalCount = recurrenceIntervalCount,
+                                    intervalUnit = recurrenceIntervalUnit
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -715,6 +740,51 @@ fun ReminderEditScreen(
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+
+                    if (recurrence == RecurrenceType.PERIOD) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button) { showPeriodDurationPicker = true }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.EventRepeat,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(R.string.field_period_duration_label),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(100.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                            ) {
+                                Text(
+                                    text = periodDurationLabel(recurrenceIntervalCount, recurrenceIntervalUnit),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
                     HorizontalDivider(
@@ -813,45 +883,19 @@ fun ReminderEditScreen(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val linkedPackage = ServiceLinkUtils.extractPackageName(serviceLink)
-                    if (linkedPackage != null) {
-                        val appLabel = remember(linkedPackage) {
-                            resolveInstalledAppLabel(context, linkedPackage) ?: linkedPackage
-                        }
-                        Surface(
-                            onClick = { showAppPicker = true },
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Apps,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.linked_app_badge, appLabel),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = linkedPackage,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                    OutlinedTextField(
+                        value = serviceLink,
+                        onValueChange = { serviceLink = it },
+                        label = { Text(stringResource(R.string.field_service_link_label)) },
+                        placeholder = { Text(stringResource(R.string.field_service_link_placeholder)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Link,
+                                contentDescription = null
+                            )
+                        },
+                        trailingIcon = if (serviceLink.isNotEmpty()) {
+                            {
                                 IconButton(onClick = { serviceLink = "" }) {
                                     Icon(
                                         imageVector = Icons.Rounded.Close,
@@ -859,71 +903,81 @@ fun ReminderEditScreen(
                                     )
                                 }
                             }
+                        } else null,
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Next
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    )
+
+                    val cleanPkg = linkedAppPackage.trim()
+                    val appLabel = remember(cleanPkg) {
+                        cleanPkg.takeIf { it.isNotEmpty() }?.let {
+                            resolveInstalledAppLabel(context, it) ?: it
                         }
-                    } else {
-                        OutlinedTextField(
-                            value = serviceLink,
-                            onValueChange = { serviceLink = it },
-                            label = { Text(stringResource(R.string.field_service_link_label)) },
-                            placeholder = { Text(stringResource(R.string.field_service_link_placeholder)) },
-                            leadingIcon = {
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { showAppPicker = true }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Apps,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.field_linked_app_label),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                text = appLabel ?: stringResource(R.string.field_linked_app_none),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (appLabel != null) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                fontWeight = if (appLabel != null) FontWeight.Medium else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (cleanPkg.isNotEmpty()) {
+                            IconButton(
+                                onClick = { linkedAppPackage = "" },
+                                modifier = Modifier.size(36.dp)
+                            ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Link,
-                                    contentDescription = null
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.action_clear_link),
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                            },
-                            trailingIcon = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(end = 6.dp)
-                                ) {
-                                    if (serviceLink.isNotEmpty()) {
-                                        IconButton(
-                                            onClick = { serviceLink = "" },
-                                            modifier = Modifier.size(34.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Close,
-                                                contentDescription = stringResource(R.string.action_clear_link),
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-                                    Surface(
-                                        onClick = { showAppPicker = true },
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = MaterialTheme.colorScheme.secondaryContainer
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Apps,
-                                                contentDescription = stringResource(R.string.action_choose_app),
-                                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = stringResource(R.string.action_bind_app_short),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                                            )
-                                        }
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Uri,
-                                imeAction = ImeAction.Next
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    )
 
                     OutlinedTextField(
                         value = note,
@@ -1083,8 +1137,26 @@ fun ReminderEditScreen(
     if (showRecurrencePicker) {
         RecurrencePickerSheet(
             selectedRecurrence = recurrence,
-            onSelect = { chosen -> recurrenceName = chosen.name },
+            onSelect = { chosen ->
+                val wasPeriod = recurrence == RecurrenceType.PERIOD
+                recurrenceName = chosen.name
+                if (chosen == RecurrenceType.PERIOD && !wasPeriod) {
+                    showPeriodDurationPicker = true
+                }
+            },
             onDismiss = { showRecurrencePicker = false }
+        )
+    }
+
+    if (showPeriodDurationPicker) {
+        PeriodDurationPickerSheet(
+            initialCount = recurrenceIntervalCount,
+            initialUnit = recurrenceIntervalUnit,
+            onConfirm = { newCount, newUnit ->
+                recurrenceIntervalCount = newCount.coerceIn(1, 365)
+                recurrenceIntervalUnitName = newUnit.name
+            },
+            onDismiss = { showPeriodDurationPicker = false }
         )
     }
 
@@ -1104,7 +1176,7 @@ fun ReminderEditScreen(
     if (showAppPicker) {
         AppPackagePickerSheet(
             onSelectApp = { pkg ->
-                serviceLink = ServiceLinkUtils.encodeAppLink(pkg)
+                linkedAppPackage = pkg
             },
             onDismiss = { showAppPicker = false }
         )

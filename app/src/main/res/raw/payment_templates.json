@@ -31,7 +31,8 @@
     "recurrence": "MONTHLY",
     "remindDaysBefore": [0, 1, 3],
     "isVariableAmount": false,
-    "serviceLink": "app:org.telegram.messenger"
+    "serviceLink": "https://t.me/PremiumBot",
+    "linkedAppPackage": "org.telegram.messenger"
   },
   {
     "id": "kinopoisk",

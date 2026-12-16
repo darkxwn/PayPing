@@ -5,6 +5,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,7 +76,7 @@ import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
 import com.darkxwn.payping.ui.components.formatLocalDate
 import com.darkxwn.payping.ui.components.legibleCategoryAccentColor
 import com.darkxwn.payping.ui.components.paymentTypeLabel
-import com.darkxwn.payping.ui.components.recurrenceLabel
+import com.darkxwn.payping.ui.components.recurrenceDisplayLabel
 import com.darkxwn.payping.ui.components.remindDayChipLabel
 import com.darkxwn.payping.ui.components.resolveInstalledAppLabel
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
@@ -420,7 +422,11 @@ fun ReminderDetailScreen(
                             DetailInfoRow(
                                 icon = Icons.Rounded.Repeat,
                                 label = stringResource(R.string.field_recurrence_label),
-                                value = recurrenceLabel(reminder.recurrence)
+                                value = recurrenceDisplayLabel(
+                                    recurrence = reminder.recurrence,
+                                    intervalCount = reminder.recurrenceIntervalCount,
+                                    intervalUnit = reminder.recurrenceIntervalUnit
+                                )
                             )
                             HorizontalDivider(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
@@ -470,95 +476,145 @@ fun ReminderDetailScreen(
                         }
                     }
 
-                    val hasExtra = reminder.serviceLink.isNotBlank() || reminder.note.isNotBlank()
+                    val legacyPkg = ServiceLinkUtils.extractPackageName(reminder.serviceLink)
+                    val webLink = if (legacyPkg != null) "" else reminder.serviceLink.trim()
+                    val boundPkg = reminder.linkedAppPackage.trim().ifEmpty { legacyPkg.orEmpty() }
+                    val hasExtra = webLink.isNotEmpty() || boundPkg.isNotEmpty() || reminder.note.isNotBlank()
                     if (hasExtra) {
                         DetailSectionLabel(text = stringResource(R.string.editor_section_extra))
                     }
 
-                    val cleanLink = reminder.serviceLink.trim()
-                    if (cleanLink.isNotEmpty()) {
-                        val linkedPackage = ServiceLinkUtils.extractPackageName(cleanLink)
-                        val appLabel = remember(linkedPackage) {
-                            linkedPackage?.let { resolveInstalledAppLabel(context, it) }
+                    if (webLink.isNotEmpty() || boundPkg.isNotEmpty()) {
+                        val appLabel = remember(boundPkg) {
+                            boundPkg.takeIf { it.isNotEmpty() }?.let { resolveInstalledAppLabel(context, it) }
                         }
                         Card(
-                            onClick = {
-                                val launched = runCatching {
-                                    if (linkedPackage != null) {
-                                        val intent = context.packageManager
-                                            .getLaunchIntentForPackage(linkedPackage)
-                                            ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                                        if (intent != null) {
-                                            context.startActivity(intent)
-                                            true
-                                        } else {
-                                            false
-                                        }
-                                    } else {
-                                        val url = ServiceLinkUtils.normalizeWebUrl(cleanLink)
-                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        context.startActivity(intent)
-                                        true
-                                    }
-                                }.getOrDefault(false)
-                                if (!launched) {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.detail_open_failed),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                             ),
                             shape = RoundedCornerShape(18.dp)
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = if (linkedPackage != null) Icons.Rounded.Apps else Icons.Rounded.Link,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = when {
-                                            linkedPackage != null && !appLabel.isNullOrBlank() ->
-                                                stringResource(R.string.detail_app_open_named, appLabel)
-                                            linkedPackage != null ->
-                                                stringResource(R.string.detail_app_open)
-                                            else ->
-                                                stringResource(R.string.detail_link_open)
-                                        },
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = linkedPackage ?: cleanLink,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                if (webLink.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(role = Role.Button) {
+                                                val launched = runCatching {
+                                                    val url = ServiceLinkUtils.normalizeWebUrl(webLink)
+                                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    context.startActivity(intent)
+                                                    true
+                                                }.getOrDefault(false)
+                                                if (!launched) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.detail_open_failed),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Link,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.detail_link_open),
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = webLink,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+
+                                if (webLink.isNotEmpty() && boundPkg.isNotEmpty()) {
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                        modifier = Modifier.padding(horizontal = 16.dp)
                                     )
                                 }
-                                Icon(
-                                    imageVector = if (linkedPackage != null) {
-                                        Icons.Rounded.ChevronRight
-                                    } else {
-                                        Icons.AutoMirrored.Rounded.OpenInNew
-                                    },
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+
+                                if (boundPkg.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(role = Role.Button) {
+                                                val launched = runCatching {
+                                                    val intent = context.packageManager
+                                                        .getLaunchIntentForPackage(boundPkg)
+                                                        ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                                                    if (intent != null) {
+                                                        context.startActivity(intent)
+                                                        true
+                                                    } else {
+                                                        false
+                                                    }
+                                                }.getOrDefault(false)
+                                                if (!launched) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.detail_open_failed),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Apps,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = if (!appLabel.isNullOrBlank()) {
+                                                    stringResource(R.string.detail_app_open_named, appLabel)
+                                                } else {
+                                                    stringResource(R.string.detail_app_open)
+                                                },
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = boundPkg,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.Rounded.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
