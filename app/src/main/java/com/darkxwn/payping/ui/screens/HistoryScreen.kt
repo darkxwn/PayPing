@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.FilterList
@@ -153,12 +152,10 @@ fun HistoryScreen(
     onEditItem: (id: Long, amountMinor: Long, paidAtEpochMillis: Long) -> Unit = { _, _, _ -> },
     onDeleteItem: (Long) -> Unit,
     onDeleteItems: (Set<Long>) -> Unit = {},
-    onClearAll: () -> Unit,
     customCategories: List<PaymentCategory> = emptyList(),
     bottomBarClearance: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
-    var showClearAllConfirm by remember { mutableStateOf(false) }
     var showMultiDeleteConfirm by remember { mutableStateOf(false) }
     var itemToDelete by remember { mutableStateOf<PaymentHistory?>(null) }
     var itemToEdit by remember { mutableStateOf<PaymentHistory?>(null) }
@@ -316,16 +313,6 @@ fun HistoryScreen(
                             text = stringResource(R.string.nav_history),
                             fontWeight = FontWeight.Bold
                         )
-                    },
-                    actions = {
-                        if (history.isNotEmpty()) {
-                            IconButton(onClick = { showClearAllConfirm = true }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DeleteSweep,
-                                    contentDescription = stringResource(R.string.action_clear_history)
-                                )
-                            }
-                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background
@@ -605,32 +592,6 @@ fun HistoryScreen(
                 }
             }
         }
-    }
-
-    if (showClearAllConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearAllConfirm = false },
-            title = { Text(stringResource(R.string.dialog_clear_history_title)) },
-            text = { Text(stringResource(R.string.dialog_clear_history_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showClearAllConfirm = false
-                        onClearAll()
-                    }
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_delete),
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearAllConfirm = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
-        )
     }
 
     if (showMultiDeleteConfirm && selectedIds.isNotEmpty()) {

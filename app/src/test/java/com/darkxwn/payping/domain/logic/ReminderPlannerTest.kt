@@ -1,5 +1,6 @@
 package com.darkxwn.payping.domain.logic
 
+import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.QuietHoursBehavior
 import com.darkxwn.payping.domain.model.RecurrenceType
@@ -265,5 +266,74 @@ class ReminderPlannerTest {
             preferredCurrencyCode = "RUB"
         )
         assertEquals(6 * 1000_00L + 250_00L, halfYearChart.totalMinor)
+    }
+
+    @Test
+    fun buildPastDailyChart_aggregatesHistoryUpToToday() {
+        val zone = ZoneId.of("Europe/Moscow")
+        fun paidMillis(date: LocalDate): Long =
+            date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+
+        val historyItems = listOf(
+            PaymentHistory(
+                id = 1,
+                reminderId = 1,
+                title = "Subscription",
+                amountMinor = 399_00,
+                currencyCode = "RUB",
+                dueDate = today,
+                paidAtEpochMillis = paidMillis(today)
+            ),
+            PaymentHistory(
+                id = 2,
+                reminderId = 2,
+                title = "Internet",
+                amountMinor = 700_00,
+                currencyCode = "RUB",
+                dueDate = today.minusDays(3),
+                paidAtEpochMillis = paidMillis(today.minusDays(3))
+            ),
+            PaymentHistory(
+                id = 3,
+                reminderId = 3,
+                title = "Old Rent",
+                amountMinor = 25000_00,
+                currencyCode = "RUB",
+                dueDate = today.minusDays(20),
+                paidAtEpochMillis = paidMillis(today.minusDays(20))
+            ),
+            PaymentHistory(
+                id = 4,
+                reminderId = 4,
+                title = "Future anomaly",
+                amountMinor = 999_00,
+                currencyCode = "RUB",
+                dueDate = today.plusDays(1),
+                paidAtEpochMillis = paidMillis(today.plusDays(1))
+            )
+        )
+
+        val weekChart = ReminderPlanner.buildPastDailyChart(
+            history = historyItems,
+            today = today,
+            period = ChartPeriod.WEEK,
+            preferredCurrencyCode = "RUB",
+            zoneId = zone
+        )
+        assertEquals(7, weekChart.entries.size)
+        assertEquals(today.minusDays(6), weekChart.entries.first().date)
+        assertEquals(today, weekChart.entries.last().date)
+        assertEquals(1099_00L, weekChart.totalMinor)
+        assertEquals(399_00L, weekChart.entries.first { it.date == today }.totalMinor)
+        assertEquals(700_00L, weekChart.entries.first { it.date == today.minusDays(3) }.totalMinor)
+
+        val monthChart = ReminderPlanner.buildPastDailyChart(
+            history = historyItems,
+            today = today,
+            period = ChartPeriod.MONTH,
+            preferredCurrencyCode = "RUB",
+            zoneId = zone
+        )
+        assertEquals(26099_00L, monthChart.totalMinor)
     }
 }

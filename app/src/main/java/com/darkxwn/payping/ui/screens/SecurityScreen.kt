@@ -18,9 +18,12 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -28,9 +31,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -60,6 +65,7 @@ fun SecurityScreen(
     onAppLockEnabledChange: (Boolean) -> Unit,
     onAppLockTimeoutChange: (AppLockTimeout) -> Unit,
     onHideNotificationAmountsChange: (Boolean) -> Unit,
+    onFullReset: () -> Unit,
     onShowMessage: (String) -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -68,6 +74,9 @@ fun SecurityScreen(
     val unavailableMessage = stringResource(R.string.security_lock_unavailable)
     val promptTitle = stringResource(R.string.security_prompt_title)
     val promptEnableSubtitle = stringResource(R.string.security_prompt_enable_subtitle)
+    val resetPromptTitle = stringResource(R.string.security_reset_auth_title)
+    val resetPromptSubtitle = stringResource(R.string.security_reset_auth_subtitle)
+    var resetConfirmStep by rememberSaveable { mutableIntStateOf(0) }
 
     fun toggleAppLock(enable: Boolean) {
         if (!enable) {
@@ -183,7 +192,131 @@ fun SecurityScreen(
                     )
                 }
             }
+
+            Text(
+                text = stringResource(R.string.security_section_danger),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.error
+            )
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.28f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { resetConfirmStep = 1 }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteForever,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.security_full_reset_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            text = stringResource(R.string.security_full_reset_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
+    }
+
+    if (resetConfirmStep in 1..3) {
+        val (titleRes, bodyRes, confirmRes) = when (resetConfirmStep) {
+            1 -> Triple(
+                R.string.security_reset_step1_title,
+                R.string.security_reset_step1_body,
+                R.string.security_reset_step1_confirm
+            )
+            2 -> Triple(
+                R.string.security_reset_step2_title,
+                R.string.security_reset_step2_body,
+                R.string.security_reset_step2_confirm
+            )
+            else -> Triple(
+                R.string.security_reset_step3_title,
+                R.string.security_reset_step3_body,
+                R.string.security_reset_step3_confirm
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { resetConfirmStep = 0 },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteForever,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text(stringResource(titleRes)) },
+            text = { Text(stringResource(bodyRes)) },
+            confirmButton = {
+                if (resetConfirmStep < 3) {
+                    TextButton(onClick = { resetConfirmStep += 1 }) {
+                        Text(
+                            text = stringResource(confirmRes),
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            resetConfirmStep = 0
+                            if (AppLockHelper.canUseDeviceLock(context)) {
+                                val activity = context.findFragmentActivity()
+                                if (activity == null) {
+                                    onShowMessage(unavailableMessage)
+                                } else {
+                                    AppLockHelper.authenticate(
+                                        activity = activity,
+                                        title = resetPromptTitle,
+                                        subtitle = resetPromptSubtitle,
+                                        onSuccess = onFullReset,
+                                        onCancelOrError = { err ->
+                                            if (!err.isNullOrBlank()) {
+                                                onShowMessage(err)
+                                            }
+                                        }
+                                    )
+                                }
+                            } else {
+                                onFullReset()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    ) {
+                        Text(
+                            text = stringResource(confirmRes),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { resetConfirmStep = 0 }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
     }
 }
 

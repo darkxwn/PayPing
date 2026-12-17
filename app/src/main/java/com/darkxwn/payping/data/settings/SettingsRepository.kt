@@ -322,6 +322,12 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun resetAllSettings() {
+        context.settingsDataStore.edit { prefs ->
+            prefs.clear()
+        }
+    }
+
     suspend fun recordRecentCurrency(currencyCode: String) {
         val validCode = CurrencyOption.fromCode(currencyCode).code
         context.settingsDataStore.edit { prefs ->

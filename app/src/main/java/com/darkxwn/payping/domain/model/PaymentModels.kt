@@ -190,6 +190,7 @@ enum class HomeWidgetType {
     SUMMARY,
     CALENDAR,
     DAILY_CHART,
+    PAST_DAILY_CHART,
     CATEGORY_CHART;
 
     companion object {
@@ -197,6 +198,7 @@ enum class HomeWidgetType {
             SUMMARY,
             CALENDAR,
             DAILY_CHART,
+            PAST_DAILY_CHART,
             CATEGORY_CHART
         )
 

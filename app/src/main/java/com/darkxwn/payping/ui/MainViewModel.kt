@@ -1,5 +1,6 @@
 package com.darkxwn.payping.ui
 
+import android.app.NotificationManager
 import android.content.Context
 import android.os.SystemClock
 import androidx.appcompat.app.AppCompatDelegate
@@ -83,6 +84,7 @@ sealed interface UiFeedbackEvent {
     data object ExportError : UiFeedbackEvent
     data class ImportSuccess(val summary: ImportSummary) : UiFeedbackEvent
     data object ImportError : UiFeedbackEvent
+    data object FullResetSuccess : UiFeedbackEvent
 }
 
 data class UpdateUiState(
@@ -298,6 +300,16 @@ class PayPingViewModel(
     fun clearHistory() {
         viewModelScope.launch {
             paymentRepository.clearHistory()
+        }
+    }
+
+    fun performFullReset(onCompleted: () -> Unit = {}) {
+        viewModelScope.launch {
+            paymentRepository.fullReset()
+            (app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancelAll()
+            _isAppUnlocked.value = true
+            _events.emit(UiFeedbackEvent.FullResetSuccess)
+            onCompleted()
         }
     }
 

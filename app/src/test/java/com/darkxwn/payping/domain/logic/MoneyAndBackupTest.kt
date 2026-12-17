@@ -170,7 +170,8 @@ class MoneyAndBackupTest {
                 HomeWidgetType.CALENDAR,
                 HomeWidgetType.SUMMARY,
                 HomeWidgetType.CATEGORY_CHART,
-                HomeWidgetType.DAILY_CHART
+                HomeWidgetType.DAILY_CHART,
+                HomeWidgetType.PAST_DAILY_CHART
             )
         )
 
@@ -301,6 +302,7 @@ class MoneyAndBackupTest {
                 HomeWidgetType.SUMMARY,
                 HomeWidgetType.CALENDAR,
                 HomeWidgetType.DAILY_CHART,
+                HomeWidgetType.PAST_DAILY_CHART,
                 HomeWidgetType.CATEGORY_CHART
             ),
             HomeWidgetType.DEFAULT_ORDER
@@ -314,7 +316,8 @@ class MoneyAndBackupTest {
                 HomeWidgetType.CATEGORY_CHART,
                 HomeWidgetType.SUMMARY,
                 HomeWidgetType.CALENDAR,
-                HomeWidgetType.DAILY_CHART
+                HomeWidgetType.DAILY_CHART,
+                HomeWidgetType.PAST_DAILY_CHART
             ),
             HomeWidgetType.decode("CATEGORY_CHART,UNKNOWN,SUMMARY,CATEGORY_CHART")
         )

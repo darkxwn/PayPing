@@ -247,6 +247,7 @@ fun PayPingAppScreen(
                     event.summary.importedHistoryCount
                 )
                 UiFeedbackEvent.ImportError -> context.getString(R.string.snackbar_import_error)
+                UiFeedbackEvent.FullResetSuccess -> context.getString(R.string.snackbar_full_reset_success)
             }
             snackbarHostState.showSnackbar(message)
         }
@@ -373,7 +374,6 @@ fun PayPingAppScreen(
                                     },
                                     onDeleteItem = { id -> viewModel.deleteHistoryItem(id) },
                                     onDeleteItems = { ids -> viewModel.deleteHistoryItems(ids) },
-                                    onClearAll = { viewModel.clearHistory() },
                                     customCategories = uiState.customCategories,
                                     bottomBarClearance = floatingClearance
                                 )
@@ -480,6 +480,16 @@ fun PayPingAppScreen(
                                     onAppLockEnabledChange = { viewModel.setAppLockEnabled(it) },
                                     onAppLockTimeoutChange = { viewModel.setAppLockTimeout(it) },
                                     onHideNotificationAmountsChange = { viewModel.setHideNotificationAmounts(it) },
+                                    onFullReset = {
+                                        viewModel.performFullReset {
+                                            navController.navigate(TopTab.Home.route) {
+                                                popUpTo(navController.graph.findStartDestination().id) {
+                                                    inclusive = false
+                                                }
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    },
                                     onShowMessage = { message ->
                                         scope.launch { snackbarHostState.showSnackbar(message) }
                                     },

@@ -298,6 +298,19 @@ class PaymentRepository(
         historyDao.deleteAll()
     }
 
+    suspend fun fullReset() {
+        val allReminders = reminderDao.getAllIncludingArchived().map { it.toDomain() }
+        allReminders.forEach { reminder ->
+            alarmScheduler.cancelReminder(reminder.id, reminder.remindDaysBefore)
+        }
+        database.withTransaction {
+            categoryDao.deleteAll()
+            reminderDao.deleteAll()
+            historyDao.deleteAll()
+        }
+        settingsRepository.resetAllSettings()
+    }
+
     suspend fun rescheduleAllReminders() {
         val all = reminderDao.getAll().map { it.toDomain() }
         all.forEach { reminder ->

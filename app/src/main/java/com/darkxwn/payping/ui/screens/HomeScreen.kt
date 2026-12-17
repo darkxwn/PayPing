@@ -10,6 +10,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,7 +57,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -64,11 +69,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -78,8 +85,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -93,12 +101,14 @@ import androidx.compose.ui.zIndex
 import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.logic.ChartPeriod
 import com.darkxwn.payping.domain.logic.DailyChartEntry
+import com.darkxwn.payping.domain.logic.DailyChartSummary
 import com.darkxwn.payping.domain.logic.MoneyFormat
 import com.darkxwn.payping.domain.logic.ReminderPlanner
 import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.CategoryCatalog
 import com.darkxwn.payping.domain.model.HomeWidgetType
 import com.darkxwn.payping.domain.model.PaymentCategory
+import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.update.AppReleaseInfo
 import com.darkxwn.payping.ui.MainUiState
@@ -110,6 +120,7 @@ import com.darkxwn.payping.ui.components.UpdateAvailableBanner
 import com.darkxwn.payping.ui.components.formatLocalDate
 import com.darkxwn.payping.ui.components.legibleCategoryAccentColor
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
+import kotlinx.coroutines.isActive
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -118,7 +129,6 @@ import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.time.temporal.WeekFields
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -165,16 +175,119 @@ fun HomeScreen(
     var workingOrder by remember(persistedOrder) { mutableStateOf(persistedOrder) }
     var draggedWidget by remember { mutableStateOf<HomeWidgetType?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
-    val widgetBounds = remember { mutableStateMapOf<HomeWidgetType, Pair<Float, Float>>() }
+    val widgetHeights = remember { mutableStateMapOf<HomeWidgetType, Float>() }
+    var scrollViewportBounds by remember { mutableStateOf<Rect?>(null) }
+    var activePointerRootY by remember { mutableFloatStateOf(Float.NaN) }
     val scrollState = rememberScrollState()
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val spacingPx = remember(density) { with(density) { 12.dp.toPx() } }
 
+    fun slotTop(index: Int, order: List<HomeWidgetType>): Float {
+        var top = 0f
+        for (i in 0 until index) {
+            top += (widgetHeights[order[i]] ?: 0f) + spacingPx
+        }
+        return top
+    }
+
+    fun applyDragDelta(widget: HomeWidgetType, deltaY: Float) {
+        dragOffsetY += deltaY
+        var list = workingOrder
+        var idx = list.indexOf(widget)
+        if (idx < 0) return
+        val myHeight = widgetHeights[widget] ?: return
+
+        if (deltaY > 0f) {
+            while (idx < list.lastIndex) {
+                val nextWidget = list[idx + 1]
+                val nextHeight = widgetHeights[nextWidget] ?: break
+                val myBottom = slotTop(idx, list) + myHeight + dragOffsetY
+                val nextCenter = slotTop(idx + 1, list) + nextHeight / 2f
+                if (myBottom > nextCenter) {
+                    val updated = list.toMutableList()
+                    updated[idx] = nextWidget
+                    updated[idx + 1] = widget
+                    list = updated
+                    workingOrder = updated
+                    idx += 1
+                    dragOffsetY -= (nextHeight + spacingPx)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                } else {
+                    break
+                }
+            }
+        } else if (deltaY < 0f) {
+            while (idx > 0) {
+                val prevWidget = list[idx - 1]
+                val prevHeight = widgetHeights[prevWidget] ?: break
+                val myTop = slotTop(idx, list) + dragOffsetY
+                val prevCenter = slotTop(idx - 1, list) + prevHeight / 2f
+                if (myTop < prevCenter) {
+                    val updated = list.toMutableList()
+                    updated[idx] = prevWidget
+                    updated[idx - 1] = widget
+                    list = updated
+                    workingOrder = updated
+                    idx -= 1
+                    dragOffsetY += (prevHeight + spacingPx)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                } else {
+                    break
+                }
+            }
+        }
+
+        val currentTop = slotTop(idx, list)
+        var totalHeight = 0f
+        for (i in list.indices) {
+            totalHeight += (widgetHeights[list[i]] ?: 0f)
+            if (i < list.lastIndex) totalHeight += spacingPx
+        }
+        val minOffset = -currentTop
+        val maxOffset = (totalHeight - (currentTop + myHeight)).coerceAtLeast(minOffset)
+        dragOffsetY = dragOffsetY.coerceIn(minOffset, maxOffset)
+    }
+
+    LaunchedEffect(draggedWidget) {
+        val active = draggedWidget ?: return@LaunchedEffect
+        val edgeZonePx = with(density) { 84.dp.toPx() }
+        val minPxPerSec = with(density) { 140.dp.toPx() }
+        val maxPxPerSec = with(density) { 360.dp.toPx() }
+        var lastNanos = withFrameNanos { it }
+        while (isActive && draggedWidget == active) {
+            val nowNanos = withFrameNanos { it }
+            val dtSec = (nowNanos - lastNanos).coerceIn(0L, 50_000_000L) / 1_000_000_000f
+            lastNanos = nowNanos
+            val bounds = scrollViewportBounds
+            val ptrY = activePointerRootY
+            if (bounds != null && !ptrY.isNaN() && dtSec > 0f) {
+                val rawScroll = when {
+                    ptrY < bounds.top + edgeZonePx && scrollState.value > 0 -> {
+                        val factor = ((bounds.top + edgeZonePx - ptrY) / edgeZonePx).coerceIn(0f, 1f)
+                        -(minPxPerSec + (maxPxPerSec - minPxPerSec) * factor) * dtSec
+                    }
+                    ptrY > bounds.bottom - edgeZonePx && scrollState.value < scrollState.maxValue -> {
+                        val factor = ((ptrY - (bounds.bottom - edgeZonePx)) / edgeZonePx).coerceIn(0f, 1f)
+                        (minPxPerSec + (maxPxPerSec - minPxPerSec) * factor) * dtSec
+                    }
+                    else -> 0f
+                }
+                if (rawScroll != 0f) {
+                    val consumed = scrollState.scrollBy(rawScroll)
+                    if (consumed != 0f) {
+                        applyDragDelta(active, consumed)
+                    }
+                }
+            }
+        }
+    }
+
     val commitAndExitEdit = {
         onHomeWidgetOrderChange(workingOrder)
         draggedWidget = null
         dragOffsetY = 0f
+        activePointerRootY = Float.NaN
         isEditingWidgets = false
     }
 
@@ -230,158 +343,147 @@ fun HomeScreen(
             )
         }
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(scrollState)
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 8.dp,
-                    bottom = 24.dp + bottomBarClearance
-                ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .onGloballyPositioned { coords ->
+                    scrollViewportBounds = coords.boundsInRoot()
+                }
         ) {
-            if (!hasNotificationPermission) {
-                NotificationPermissionBanner(
-                    onAllowClick = onRequestNotificationPermission
-                )
-            }
-
-            if (availableUpdate != null) {
-                UpdateAvailableBanner(
-                    release = availableUpdate,
-                    onOpenClick = onOpenUpdateClick,
-                    onDismissClick = onDismissUpdateBanner
-                )
-            }
-
-            workingOrder.forEachIndexed { index, widgetType ->
-                val isDragged = draggedWidget == widgetType
-                val titleRes = when (widgetType) {
-                    HomeWidgetType.SUMMARY -> R.string.home_widget_summary
-                    HomeWidgetType.CALENDAR -> R.string.home_widget_calendar
-                    HomeWidgetType.DAILY_CHART -> R.string.home_widget_daily_chart
-                    HomeWidgetType.CATEGORY_CHART -> R.string.home_widget_category_chart
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = 24.dp + bottomBarClearance
+                    ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (!hasNotificationPermission) {
+                    NotificationPermissionBanner(
+                        onAllowClick = onRequestNotificationPermission
+                    )
                 }
 
-                HomeReorderableWidgetSlot(
-                    widgetType = widgetType,
-                    title = stringResource(titleRes),
-                    canMoveUp = index > 0,
-                    canMoveDown = index < workingOrder.lastIndex,
-                    isEditingWidgets = isEditingWidgets,
-                    isDragged = isDragged,
-                    dragOffsetY = if (isDragged) dragOffsetY else 0f,
-                    onBoundsChanged = { top, height ->
-                        widgetBounds[widgetType] = top to height
-                    },
-                    onEnterEditModeAndStartDrag = {
-                        isEditingWidgets = true
-                        draggedWidget = widgetType
-                        dragOffsetY = 0f
-                    },
-                    onDragDelta = { dy ->
-                        dragOffsetY += dy
-                        val currentList = workingOrder
-                        val currentIdx = currentList.indexOf(widgetType)
-                        val myBounds = widgetBounds[widgetType] ?: return@HomeReorderableWidgetSlot
-                        val myTop = myBounds.first + dragOffsetY
-                        val myBottom = myTop + myBounds.second
+                if (availableUpdate != null) {
+                    UpdateAvailableBanner(
+                        release = availableUpdate,
+                        onOpenClick = onOpenUpdateClick,
+                        onDismissClick = onDismissUpdateBanner
+                    )
+                }
 
-                        if (dy > 0f && currentIdx in 0 until currentList.lastIndex) {
-                            val nextWidget = currentList[currentIdx + 1]
-                            val nextBounds = widgetBounds[nextWidget]
-                            if (nextBounds != null) {
-                                val nextCenter = nextBounds.first + nextBounds.second / 2f
-                                if (myBottom > nextCenter) {
-                                    val updated = currentList.toMutableList()
-                                    updated[currentIdx] = nextWidget
-                                    updated[currentIdx + 1] = widgetType
-                                    workingOrder = updated
-                                    dragOffsetY -= (nextBounds.second + spacingPx)
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                workingOrder.forEachIndexed { index, widgetType ->
+                    key(widgetType) {
+                        val isDragged = draggedWidget == widgetType
+                        val isDimmedOther = draggedWidget != null && !isDragged
+                        val titleRes = when (widgetType) {
+                            HomeWidgetType.SUMMARY -> R.string.home_widget_summary
+                            HomeWidgetType.CALENDAR -> R.string.home_widget_calendar
+                            HomeWidgetType.DAILY_CHART -> R.string.home_widget_daily_chart
+                            HomeWidgetType.PAST_DAILY_CHART -> R.string.home_widget_past_daily_chart
+                            HomeWidgetType.CATEGORY_CHART -> R.string.home_widget_category_chart
+                        }
+
+                        HomeReorderableWidgetSlot(
+                            widgetType = widgetType,
+                            title = stringResource(titleRes),
+                            canMoveUp = index > 0,
+                            canMoveDown = index < workingOrder.lastIndex,
+                            isEditingWidgets = isEditingWidgets,
+                            isDragged = isDragged,
+                            isDimmedOther = isDimmedOther,
+                            dragOffsetY = if (isDragged) dragOffsetY else 0f,
+                            onHeightChanged = { height ->
+                                widgetHeights[widgetType] = height
+                            },
+                            onEnterEditModeAndStartDrag = { pointerRootY ->
+                                isEditingWidgets = true
+                                draggedWidget = widgetType
+                                dragOffsetY = 0f
+                                activePointerRootY = pointerRootY
+                            },
+                            onDragDelta = { dy, pointerRootY ->
+                                activePointerRootY = pointerRootY
+                                applyDragDelta(widgetType, dy)
+                            },
+                            onFinishDrag = {
+                                if (draggedWidget == widgetType) {
+                                    draggedWidget = null
+                                    dragOffsetY = 0f
+                                    activePointerRootY = Float.NaN
+                                    onHomeWidgetOrderChange(workingOrder)
+                                }
+                            },
+                            onMoveUp = { moveWidgetByStep(widgetType, -1) },
+                            onMoveDown = { moveWidgetByStep(widgetType, 1) }
+                        ) {
+                            when (widgetType) {
+                                HomeWidgetType.SUMMARY -> {
+                                    SummaryOverviewCards(
+                                        summary = uiState.summary,
+                                        defaultCurrencyCode = uiState.settings.defaultCurrencyCode
+                                    )
+                                }
+                                HomeWidgetType.CALENDAR -> {
+                                    PaymentCalendarCard(
+                                        visibleMonth = visibleMonth,
+                                        today = today,
+                                        selectedDate = selectedDate,
+                                        remindersByDate = remindersByDate,
+                                        selectedDayReminders = selectedDayReminders,
+                                        language = uiState.settings.language,
+                                        onPreviousMonth = {
+                                            val prev = visibleMonth.minusMonths(1)
+                                            visibleYear = prev.year
+                                            visibleMonthValue = prev.monthValue
+                                        },
+                                        onNextMonth = {
+                                            val next = visibleMonth.plusMonths(1)
+                                            visibleYear = next.year
+                                            visibleMonthValue = next.monthValue
+                                        },
+                                        onJumpToToday = {
+                                            visibleYear = currentMonth.year
+                                            visibleMonthValue = currentMonth.monthValue
+                                            selectedDateEpochDay = today.toEpochDay()
+                                        },
+                                        onSelectDate = { date ->
+                                            selectedDateEpochDay = date.toEpochDay()
+                                        },
+                                        onReminderClick = onReminderClick
+                                    )
+                                }
+                                HomeWidgetType.DAILY_CHART -> {
+                                    DailyPaymentsChartCard(
+                                        reminders = uiState.reminders,
+                                        today = today,
+                                        defaultCurrencyCode = uiState.settings.defaultCurrencyCode,
+                                        language = uiState.settings.language
+                                    )
+                                }
+                                HomeWidgetType.PAST_DAILY_CHART -> {
+                                    PastExpensesChartCard(
+                                        history = uiState.history,
+                                        today = today,
+                                        defaultCurrencyCode = uiState.settings.defaultCurrencyCode,
+                                        language = uiState.settings.language
+                                    )
+                                }
+                                HomeWidgetType.CATEGORY_CHART -> {
+                                    CategoryExpensesChartCard(
+                                        reminders = uiState.reminders,
+                                        customCategories = uiState.customCategories,
+                                        today = today,
+                                        defaultCurrencyCode = uiState.settings.defaultCurrencyCode,
+                                        language = uiState.settings.language
+                                    )
                                 }
                             }
-                        } else if (dy < 0f && currentIdx > 0) {
-                            val prevWidget = currentList[currentIdx - 1]
-                            val prevBounds = widgetBounds[prevWidget]
-                            if (prevBounds != null) {
-                                val prevCenter = prevBounds.first + prevBounds.second / 2f
-                                if (myTop < prevCenter) {
-                                    val updated = currentList.toMutableList()
-                                    updated[currentIdx] = prevWidget
-                                    updated[currentIdx - 1] = widgetType
-                                    workingOrder = updated
-                                    dragOffsetY += (prevBounds.second + spacingPx)
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                            }
-                        }
-                    },
-                    onFinishDrag = {
-                        if (draggedWidget == widgetType) {
-                            draggedWidget = null
-                            dragOffsetY = 0f
-                            onHomeWidgetOrderChange(workingOrder)
-                        }
-                    },
-                    onMoveUp = { moveWidgetByStep(widgetType, -1) },
-                    onMoveDown = { moveWidgetByStep(widgetType, 1) }
-                ) {
-                    when (widgetType) {
-                        HomeWidgetType.SUMMARY -> {
-                            SummaryOverviewCards(
-                                summary = uiState.summary,
-                                defaultCurrencyCode = uiState.settings.defaultCurrencyCode
-                            )
-                        }
-                        HomeWidgetType.CALENDAR -> {
-                            PaymentCalendarCard(
-                                visibleMonth = visibleMonth,
-                                today = today,
-                                selectedDate = selectedDate,
-                                remindersByDate = remindersByDate,
-                                selectedDayReminders = selectedDayReminders,
-                                language = uiState.settings.language,
-                                onPreviousMonth = {
-                                    val prev = visibleMonth.minusMonths(1)
-                                    visibleYear = prev.year
-                                    visibleMonthValue = prev.monthValue
-                                },
-                                onNextMonth = {
-                                    val next = visibleMonth.plusMonths(1)
-                                    visibleYear = next.year
-                                    visibleMonthValue = next.monthValue
-                                },
-                                onJumpToToday = {
-                                    visibleYear = currentMonth.year
-                                    visibleMonthValue = currentMonth.monthValue
-                                    selectedDateEpochDay = today.toEpochDay()
-                                },
-                                onSelectDate = { date ->
-                                    selectedDateEpochDay = date.toEpochDay()
-                                },
-                                onReminderClick = onReminderClick
-                            )
-                        }
-                        HomeWidgetType.DAILY_CHART -> {
-                            DailyPaymentsChartCard(
-                                reminders = uiState.reminders,
-                                today = today,
-                                defaultCurrencyCode = uiState.settings.defaultCurrencyCode,
-                                language = uiState.settings.language
-                            )
-                        }
-                        HomeWidgetType.CATEGORY_CHART -> {
-                            CategoryExpensesChartCard(
-                                reminders = uiState.reminders,
-                                customCategories = uiState.customCategories,
-                                today = today,
-                                defaultCurrencyCode = uiState.settings.defaultCurrencyCode,
-                                language = uiState.settings.language
-                            )
                         }
                     }
                 }
@@ -398,24 +500,25 @@ private fun HomeReorderableWidgetSlot(
     canMoveDown: Boolean,
     isEditingWidgets: Boolean,
     isDragged: Boolean,
+    isDimmedOther: Boolean,
     dragOffsetY: Float,
-    onBoundsChanged: (top: Float, height: Float) -> Unit,
-    onEnterEditModeAndStartDrag: () -> Unit,
-    onDragDelta: (Float) -> Unit,
+    onHeightChanged: (Float) -> Unit,
+    onEnterEditModeAndStartDrag: (pointerRootY: Float) -> Unit,
+    onDragDelta: (dy: Float, pointerRootY: Float) -> Unit,
     onFinishDrag: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     content: @Composable () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val latestIsEditing by rememberUpdatedState(isEditingWidgets)
     val latestEnterAndStart by rememberUpdatedState(onEnterEditModeAndStartDrag)
     val latestOnDragDelta by rememberUpdatedState(onDragDelta)
     val latestOnFinishDrag by rememberUpdatedState(onFinishDrag)
+    var slotCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     val dragScale by animateFloatAsState(
         targetValue = when {
-            isDragged -> 1.018f
+            isDragged -> 1.015f
             isEditingWidgets -> 0.99f
             else -> 1f
         },
@@ -426,75 +529,65 @@ private fun HomeReorderableWidgetSlot(
         .fillMaxWidth()
         .zIndex(if (isDragged) 2f else 0f)
         .onGloballyPositioned { coords ->
-            onBoundsChanged(coords.positionInParent().y, coords.size.height.toFloat())
+            slotCoords = coords
+            onHeightChanged(coords.size.height.toFloat())
         }
         .graphicsLayer {
             translationY = if (isDragged) dragOffsetY else 0f
             scaleX = dragScale
             scaleY = dragScale
+            alpha = if (isDimmedOther) 0.72f else 1f
             shadowElevation = if (isDragged) 14f else 0f
         }
         .pointerInput(widgetType) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 val downPos = down.position
+                var lastPos = downPos
                 val pointerId = down.id
                 val slop = viewConfiguration.touchSlop
-                var dragActive = false
+                val longPressTimeout = viewConfiguration.longPressTimeoutMillis
 
-                if (!latestIsEditing) {
-                    val longPressTimeout = viewConfiguration.longPressTimeoutMillis
-                    val cancelledBeforeTimeout = withTimeoutOrNull(longPressTimeout) {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == pointerId } ?: return@withTimeoutOrNull true
-                            if (!change.pressed || event.changes.count { it.pressed } > 1) {
-                                return@withTimeoutOrNull true
-                            }
-                            if ((change.position - downPos).getDistance() > slop) {
-                                return@withTimeoutOrNull true
-                            }
-                        }
-                        @Suppress("UNREACHABLE_CODE")
-                        false
-                    }
-                    if (cancelledBeforeTimeout != true) {
-                        dragActive = true
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        latestEnterAndStart()
-                    }
-                } else {
+                val cancelledBeforeTimeout = withTimeoutOrNull(longPressTimeout) {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                        if (!change.pressed) break
-                        val deltaFromDown = change.position - downPos
-                        if (abs(deltaFromDown.y) > slop && abs(deltaFromDown.y) >= abs(deltaFromDown.x)) {
-                            dragActive = true
-                            latestEnterAndStart()
-                            change.consume()
-                            break
-                        } else if (deltaFromDown.getDistance() > slop) {
-                            break
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: return@withTimeoutOrNull true
+                        if (!change.pressed || event.changes.count { it.pressed } > 1) {
+                            return@withTimeoutOrNull true
+                        }
+                        lastPos = change.position
+                        if ((change.position - downPos).getDistance() > slop) {
+                            return@withTimeoutOrNull true
                         }
                     }
+                    @Suppress("UNREACHABLE_CODE")
+                    false
                 }
 
-                if (dragActive) {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                        if (!change.pressed) {
+                if (cancelledBeforeTimeout != true) {
+                    val startRootY = slotCoords?.localToRoot(lastPos)?.y ?: Float.NaN
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    latestEnterAndStart(startRootY)
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                            if (!change.pressed) {
+                                change.consume()
+                                break
+                            }
+                            val dy = change.positionChange().y
+                            val rootY = slotCoords?.localToRoot(change.position)?.y ?: Float.NaN
+                            if (dy != 0f) {
+                                latestOnDragDelta(dy, rootY)
+                            } else if (!rootY.isNaN()) {
+                                latestOnDragDelta(0f, rootY)
+                            }
                             change.consume()
-                            break
                         }
-                        val dy = change.positionChange().y
-                        if (dy != 0f) {
-                            latestOnDragDelta(dy)
-                        }
-                        change.consume()
+                    } finally {
+                        latestOnFinishDrag()
                     }
-                    latestOnFinishDrag()
                 }
             }
         }
@@ -564,6 +657,7 @@ private fun HomeReorderableWidgetSlot(
                         )
                     }
                 }
+                val blockClicksSource = remember { MutableInteractionSource() }
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Box(modifier = Modifier.alpha(0.92f)) {
                         content()
@@ -571,15 +665,11 @@ private fun HomeReorderableWidgetSlot(
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .pointerInput(Unit) {
-                                awaitEachGesture {
-                                    while (true) {
-                                        val event = awaitPointerEvent()
-                                        event.changes.forEach { it.consume() }
-                                        if (event.changes.none { it.pressed }) break
-                                    }
-                                }
-                            }
+                            .clickable(
+                                interactionSource = blockClicksSource,
+                                indication = null,
+                                onClick = {}
+                            )
                     )
                 }
             }
@@ -662,6 +752,57 @@ private fun DailyPaymentsChartCard(
     defaultCurrencyCode: String,
     language: AppLanguage
 ) {
+    DailyBarChartCard(
+        title = stringResource(R.string.home_chart_title),
+        emptyText = stringResource(R.string.home_chart_empty),
+        defaultCurrencyCode = defaultCurrencyCode,
+        language = language,
+        buildSummary = { period, preferredCurrency ->
+            remember(reminders, today, period, preferredCurrency) {
+                ReminderPlanner.buildDailyChart(
+                    reminders = reminders,
+                    today = today,
+                    period = period,
+                    preferredCurrencyCode = preferredCurrency
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun PastExpensesChartCard(
+    history: List<PaymentHistory>,
+    today: LocalDate,
+    defaultCurrencyCode: String,
+    language: AppLanguage
+) {
+    DailyBarChartCard(
+        title = stringResource(R.string.home_past_chart_title),
+        emptyText = stringResource(R.string.home_past_chart_empty),
+        defaultCurrencyCode = defaultCurrencyCode,
+        language = language,
+        buildSummary = { period, preferredCurrency ->
+            remember(history, today, period, preferredCurrency) {
+                ReminderPlanner.buildPastDailyChart(
+                    history = history,
+                    today = today,
+                    period = period,
+                    preferredCurrencyCode = preferredCurrency
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun DailyBarChartCard(
+    title: String,
+    emptyText: String,
+    defaultCurrencyCode: String,
+    language: AppLanguage,
+    buildSummary: @Composable (period: ChartPeriod, preferredCurrency: String) -> DailyChartSummary
+) {
     var selectedPeriodName by rememberSaveable { mutableStateOf(ChartPeriod.WEEK.name) }
     var preferredCurrency by rememberSaveable(defaultCurrencyCode) { mutableStateOf(defaultCurrencyCode) }
     var selectedEntryEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -669,14 +810,7 @@ private fun DailyPaymentsChartCard(
     val selectedPeriod = remember(selectedPeriodName) {
         ChartPeriod.entries.firstOrNull { it.name == selectedPeriodName } ?: ChartPeriod.WEEK
     }
-    val chartSummary = remember(reminders, today, selectedPeriod, preferredCurrency) {
-        ReminderPlanner.buildDailyChart(
-            reminders = reminders,
-            today = today,
-            period = selectedPeriod,
-            preferredCurrencyCode = preferredCurrency
-        )
-    }
+    val chartSummary = buildSummary(selectedPeriod, preferredCurrency)
     val selectedEntry = remember(chartSummary.entries, selectedEntryEpochDay) {
         selectedEntryEpochDay?.let { epoch ->
             chartSummary.entries.firstOrNull { it.date.toEpochDay() == epoch }
@@ -697,7 +831,7 @@ private fun DailyPaymentsChartCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             ChartHeaderAndPeriodSelector(
-                title = stringResource(R.string.home_chart_title),
+                title = title,
                 totalMinor = chartSummary.totalMinor,
                 currencyCode = chartSummary.currencyCode,
                 availableCurrencies = chartSummary.availableCurrencies,
@@ -775,7 +909,7 @@ private fun DailyPaymentsChartCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = stringResource(R.string.home_chart_empty),
+                        text = emptyText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -991,7 +1125,7 @@ private fun CategoryExpensesChartCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(142.dp),
+                        .height(134.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -1007,17 +1141,17 @@ private fun CategoryExpensesChartCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(142.dp),
+                        .heightIn(min = 126.dp, max = 152.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(
-                        modifier = Modifier.size(134.dp),
+                        modifier = Modifier.size(118.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokePx = 22.dp.toPx()
-                            val selectedStrokePx = 26.dp.toPx()
+                            val strokePx = 19.dp.toPx()
+                            val selectedStrokePx = 23.dp.toPx()
                             val inset = selectedStrokePx / 2f
                             val arcSize = Size(size.width - selectedStrokePx, size.height - selectedStrokePx)
                             val topLeft = Offset(inset, inset)
@@ -1056,7 +1190,7 @@ private fun CategoryExpensesChartCard(
 
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(horizontal = 24.dp)
+                            modifier = Modifier.padding(horizontal = 20.dp)
                         ) {
                             if (highlightedSlice != null) {
                                 Text(
@@ -1099,51 +1233,49 @@ private fun CategoryExpensesChartCard(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight()
+                            .heightIn(max = 152.dp)
                             .verticalScroll(legendScrollState),
-                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         resolvedSlices.forEach { (slice, category, color) ->
                             val isSelected = selectedCategoryUid == slice.categoryUid
                             val pct = (slice.fraction * 100f).roundToInt().coerceIn(0, 100)
-                            Surface(
-                                onClick = {
-                                    selectedCategoryUid = if (isSelected) null else slice.categoryUid
-                                },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) {
-                                    color.copy(alpha = 0.14f)
-                                } else {
-                                    Color.Transparent
-                                }
+                            val rowShape = RoundedCornerShape(8.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(rowShape)
+                                    .background(
+                                        if (isSelected) color.copy(alpha = 0.14f) else Color.Transparent
+                                    )
+                                    .clickable(role = Role.Button) {
+                                        selectedCategoryUid = if (isSelected) null else slice.categoryUid
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Row(
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(9.dp)
-                                            .clip(CircleShape)
-                                            .background(color)
-                                    )
-                                    Text(
-                                        text = category.name,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = "$pct%",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(color)
+                                )
+                                Text(
+                                    text = category.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "$pct%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
                     }

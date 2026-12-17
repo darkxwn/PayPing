@@ -1,10 +1,13 @@
 package com.darkxwn.payping.domain.logic
 
+import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PaymentType
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
 enum class ReminderBucket {
@@ -204,6 +207,57 @@ object ReminderPlanner {
         )
     }
 
+    fun buildPastDailyChart(
+        history: List<PaymentHistory>,
+        today: LocalDate,
+        period: ChartPeriod,
+        preferredCurrencyCode: String,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): DailyChartSummary {
+        val startDate = pastPeriodStartDate(today, period)
+        val filtered = history.mapNotNull { item ->
+            if (item.amountMinor <= 0L) return@mapNotNull null
+            val paidDate = Instant.ofEpochMilli(item.paidAtEpochMillis)
+                .atZone(zoneId)
+                .toLocalDate()
+            if (paidDate.isBefore(startDate) || paidDate.isAfter(today)) {
+                null
+            } else {
+                ProjectedOccurrence(
+                    date = paidDate,
+                    amountMinor = item.amountMinor,
+                    currencyCode = item.currencyCode,
+                    categoryUid = item.categoryUid
+                )
+            }
+        }
+        val availableCurrencies = availableCurrenciesSorted(filtered, preferredCurrencyCode)
+        val activeCurrency = resolveActiveCurrency(availableCurrencies, preferredCurrencyCode)
+
+        val daySums = filtered
+            .filter { it.currencyCode.equals(activeCurrency, ignoreCase = true) }
+            .groupBy { it.date }
+            .mapValues { (_, list) -> list.sumOf { it.amountMinor } }
+
+        val entries = buildList {
+            var day = startDate
+            while (!day.isAfter(today)) {
+                add(DailyChartEntry(date = day, totalMinor = daySums[day] ?: 0L))
+                day = day.plusDays(1)
+            }
+        }
+        val totalMinor = entries.sumOf { it.totalMinor }
+        val maxDailyMinor = entries.maxOfOrNull { it.totalMinor } ?: 0L
+
+        return DailyChartSummary(
+            currencyCode = activeCurrency,
+            availableCurrencies = availableCurrencies,
+            entries = entries,
+            totalMinor = totalMinor,
+            maxDailyMinor = maxDailyMinor
+        )
+    }
+
     fun buildCategoryChart(
         reminders: List<PaymentReminder>,
         today: LocalDate,
@@ -258,6 +312,13 @@ object ReminderPlanner {
         ChartPeriod.MONTH -> today.plusMonths(1).minusDays(1)
         ChartPeriod.HALF_YEAR -> today.plusMonths(6).minusDays(1)
         ChartPeriod.YEAR -> today.plusYears(1).minusDays(1)
+    }
+
+    private fun pastPeriodStartDate(today: LocalDate, period: ChartPeriod): LocalDate = when (period) {
+        ChartPeriod.WEEK -> today.minusDays(6)
+        ChartPeriod.MONTH -> today.minusMonths(1).plusDays(1)
+        ChartPeriod.HALF_YEAR -> today.minusMonths(6).plusDays(1)
+        ChartPeriod.YEAR -> today.minusYears(1).plusDays(1)
     }
 
     private fun availableCurrenciesSorted(
