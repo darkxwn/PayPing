@@ -3,6 +3,7 @@ package com.darkxwn.payping.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,9 +22,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -89,6 +92,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,6 +108,7 @@ import com.darkxwn.payping.domain.model.CurrencyOption
 import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentType
+import com.darkxwn.payping.ui.components.PayPingSegmentedControl
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
 import com.darkxwn.payping.ui.components.RecurrenceAndDurationBadge
 import com.darkxwn.payping.ui.components.formatDateTimeMillis
@@ -242,7 +247,6 @@ fun HistoryScreen(
             .sortedWith(compareByDescending<HistoryPaymentOption> { it.count }.thenBy { it.title.lowercase() })
     }
 
-    val hasActiveFilters = dateRangePreset != HistoryDateRangePreset.ALL || selectedPaymentKey != null
     val isSelectionMode = selectedIds.isNotEmpty()
     LaunchedEffect(filteredHistory) {
         if (selectedIds.isNotEmpty()) {
@@ -388,6 +392,8 @@ fun HistoryScreen(
                             "$startText – $endText"
                         }
                     }
+                    val hasPeriodFilter = dateRangePreset != HistoryDateRangePreset.ALL
+                    val hasPaymentFilter = selectedPaymentKey != null
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -396,7 +402,7 @@ fun HistoryScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         FilterChip(
-                            selected = dateRangePreset != HistoryDateRangePreset.ALL,
+                            selected = hasPeriodFilter,
                             onClick = { showDateFilterSheet = true },
                             leadingIcon = {
                                 Icon(
@@ -413,17 +419,41 @@ fun HistoryScreen(
                                 )
                             },
                             trailingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
-                                )
+                                if (hasPeriodFilter) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .clickable(
+                                                role = Role.Button,
+                                                onClickLabel = stringResource(R.string.history_filter_clear)
+                                            ) {
+                                                dateRangePresetName = HistoryDateRangePreset.ALL.name
+                                                customStartEpochDay = null
+                                                customEndEpochDay = null
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = stringResource(R.string.history_filter_clear),
+                                            modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                        )
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                    )
+                                }
                             }
                         )
 
                         FilterChip(
-                            selected = selectedPaymentKey != null,
+                            selected = hasPaymentFilter,
                             onClick = { showPaymentFilterSheet = true },
+                            modifier = Modifier.widthIn(max = 220.dp),
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Rounded.FilterList,
@@ -440,39 +470,35 @@ fun HistoryScreen(
                                 )
                             },
                             trailingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
-                                )
-                            }
-                        )
-
-                        if (hasActiveFilters) {
-                            FilterChip(
-                                selected = false,
-                                onClick = {
-                                    dateRangePresetName = HistoryDateRangePreset.ALL.name
-                                    customStartEpochDay = null
-                                    customEndEpochDay = null
-                                    selectedPaymentKey = null
-                                    selectedPaymentTitle = null
-                                },
-                                leadingIcon = {
+                                if (hasPaymentFilter) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .clickable(
+                                                role = Role.Button,
+                                                onClickLabel = stringResource(R.string.history_filter_clear)
+                                            ) {
+                                                selectedPaymentKey = null
+                                                selectedPaymentTitle = null
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = stringResource(R.string.history_filter_clear),
+                                            modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                        )
+                                    }
+                                } else {
                                     Icon(
-                                        imageVector = Icons.Rounded.Close,
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
                                         contentDescription = null,
                                         modifier = Modifier.size(FilterChipDefaults.IconSize)
                                     )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(R.string.history_filter_reset),
-                                        maxLines = 1
-                                    )
                                 }
-                            )
-                        }
+                            }
+                        )
                     }
                 }
 
@@ -800,10 +826,10 @@ private fun HistoryDateFilterSheet(
     var pickingStartDate by remember { mutableStateOf<Boolean?>(null) }
 
     val presets = listOf(
-        HistoryDateRangePreset.ALL to R.string.history_filter_period_all,
-        HistoryDateRangePreset.LAST_7_DAYS to R.string.history_filter_period_7d,
-        HistoryDateRangePreset.LAST_30_DAYS to R.string.history_filter_period_30d,
-        HistoryDateRangePreset.LAST_YEAR to R.string.history_filter_period_year
+        HistoryDateRangePreset.ALL to stringResource(R.string.history_filter_period_all_short),
+        HistoryDateRangePreset.LAST_7_DAYS to stringResource(R.string.history_filter_period_7d),
+        HistoryDateRangePreset.LAST_30_DAYS to stringResource(R.string.history_filter_period_30d),
+        HistoryDateRangePreset.LAST_YEAR to stringResource(R.string.history_filter_period_year)
     )
 
     ModalBottomSheet(
@@ -823,51 +849,14 @@ private fun HistoryDateFilterSheet(
                 fontWeight = FontWeight.Bold
             )
 
-            presets.chunked(2).forEach { rowItems ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    rowItems.forEach { (preset, labelRes) ->
-                        val selected = selectedPreset == preset
-                        Surface(
-                            onClick = {
-                                selectedPreset = preset
-                                if (preset != HistoryDateRangePreset.CUSTOM) {
-                                    onApply(preset, null, null)
-                                }
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerLow
-                            },
-                            border = BorderStroke(
-                                width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                                }
-                            ),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = stringResource(labelRes),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
-                            )
-                        }
-                    }
+            PayPingSegmentedControl(
+                options = presets,
+                selected = selectedPreset.takeIf { it != HistoryDateRangePreset.CUSTOM },
+                onSelect = { preset ->
+                    selectedPreset = preset
+                    onApply(preset, null, null)
                 }
-            }
+            )
 
             Surface(
                 shape = RoundedCornerShape(18.dp),

@@ -186,6 +186,41 @@ enum class QuietHoursBehavior {
     BEFORE
 }
 
+enum class HomeWidgetType {
+    SUMMARY,
+    CALENDAR,
+    DAILY_CHART,
+    CATEGORY_CHART;
+
+    companion object {
+        val DEFAULT_ORDER: List<HomeWidgetType> = listOf(
+            SUMMARY,
+            CALENDAR,
+            DAILY_CHART,
+            CATEGORY_CHART
+        )
+
+        fun normalizeOrder(order: List<HomeWidgetType>): List<HomeWidgetType> {
+            val validDistinct = order.distinct()
+            val missing = DEFAULT_ORDER.filterNot { it in validDistinct }
+            return validDistinct + missing
+        }
+
+        fun encode(order: List<HomeWidgetType>): String =
+            normalizeOrder(order).joinToString(",") { it.name }
+
+        fun decode(raw: String?): List<HomeWidgetType> {
+            if (raw.isNullOrBlank()) return DEFAULT_ORDER
+            val parsed = raw.split(',')
+                .mapNotNull { token ->
+                    val trimmed = token.trim()
+                    entries.firstOrNull { it.name.equals(trimmed, ignoreCase = true) }
+                }
+            return normalizeOrder(parsed)
+        }
+    }
+}
+
 data class AppSettings(
     val language: AppLanguage = AppLanguage.SYSTEM,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
@@ -216,5 +251,6 @@ data class AppSettings(
     val quietHoursBehavior: QuietHoursBehavior = QuietHoursBehavior.AFTER,
     val eveningBeforeEnabled: Boolean = false,
     val eveningBeforeHour: Int = 20,
-    val eveningBeforeMinute: Int = 0
+    val eveningBeforeMinute: Int = 0,
+    val homeWidgetOrder: List<HomeWidgetType> = HomeWidgetType.DEFAULT_ORDER
 )

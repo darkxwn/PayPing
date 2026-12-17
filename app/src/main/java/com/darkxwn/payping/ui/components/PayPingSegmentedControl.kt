@@ -36,20 +36,26 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun <T> PayPingSegmentedControl(
     options: List<Pair<T, String>>,
-    selected: T,
+    selected: T?,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
     if (options.isEmpty()) return
-    val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    val rawSelectedIndex = if (selected == null) -1 else options.indexOfFirst { it.first == selected }
+    val hasSelection = rawSelectedIndex >= 0
+    val targetIndex = rawSelectedIndex.coerceAtLeast(0)
     val animatedIndex by animateFloatAsState(
-        targetValue = selectedIndex.toFloat(),
+        targetValue = targetIndex.toFloat(),
         animationSpec = spring(
             stiffness = Spring.StiffnessMedium,
             dampingRatio = 0.85f
         ),
         label = "segmentedPillIndex"
+    )
+    val pillAlpha by animateFloatAsState(
+        targetValue = if (hasSelection) 1f else 0f,
+        label = "segmentedPillAlpha"
     )
     val outerShape = RoundedCornerShape(100.dp)
     val pillShape = RoundedCornerShape(100.dp)
@@ -70,18 +76,20 @@ fun <T> PayPingSegmentedControl(
                 .padding(3.dp)
                 .height(IntrinsicSize.Min)
                 .drawBehind {
-                    val segmentWidth = size.width / options.size
-                    val corner = size.height / 2f
-                    drawRoundRect(
-                        color = pillColor,
-                        topLeft = Offset(x = segmentWidth * animatedIndex, y = 0f),
-                        size = Size(width = segmentWidth, height = size.height),
-                        cornerRadius = CornerRadius(corner, corner)
-                    )
+                    if (pillAlpha > 0.01f) {
+                        val segmentWidth = size.width / options.size
+                        val corner = size.height / 2f
+                        drawRoundRect(
+                            color = pillColor.copy(alpha = pillAlpha),
+                            topLeft = Offset(x = segmentWidth * animatedIndex, y = 0f),
+                            size = Size(width = segmentWidth, height = size.height),
+                            cornerRadius = CornerRadius(corner, corner)
+                        )
+                    }
                 }
         ) {
             options.forEach { (value, label) ->
-                val isSelected = value == selected
+                val isSelected = hasSelection && value == selected
                 val textColor by animateColorAsState(
                     targetValue = if (isSelected) {
                         MaterialTheme.colorScheme.onPrimary

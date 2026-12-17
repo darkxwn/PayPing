@@ -11,6 +11,7 @@ import com.darkxwn.payping.domain.model.BuiltInCategory
 import com.darkxwn.payping.domain.model.CurrencyCatalog
 import com.darkxwn.payping.domain.model.CurrencyOption
 import com.darkxwn.payping.domain.model.FontScaleRange
+import com.darkxwn.payping.domain.model.HomeWidgetType
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.NotificationDoneActionMode
 import com.darkxwn.payping.domain.model.PaletteStyle
@@ -74,7 +75,8 @@ data class BackupSettingsDto(
     val quietHoursBehavior: String? = null,
     val eveningBeforeEnabled: Boolean = false,
     val eveningBeforeHour: Int = 20,
-    val eveningBeforeMinute: Int = 0
+    val eveningBeforeMinute: Int = 0,
+    val homeWidgetOrder: List<String> = emptyList()
 )
 
 @Serializable
@@ -202,7 +204,8 @@ object BackupSerializer {
                 quietHoursBehavior = settings.quietHoursBehavior.name,
                 eveningBeforeEnabled = settings.eveningBeforeEnabled,
                 eveningBeforeHour = settings.eveningBeforeHour.coerceIn(0, 23),
-                eveningBeforeMinute = settings.eveningBeforeMinute.coerceIn(0, 59)
+                eveningBeforeMinute = settings.eveningBeforeMinute.coerceIn(0, 59),
+                homeWidgetOrder = HomeWidgetType.normalizeOrder(settings.homeWidgetOrder).map { it.name }
             ),
             categories = categories.filterNot { it.isBuiltIn }.map { category ->
                 BackupCategoryDto(
@@ -319,7 +322,10 @@ object BackupSerializer {
                 } ?: QuietHoursBehavior.AFTER,
                 eveningBeforeEnabled = dto.eveningBeforeEnabled,
                 eveningBeforeHour = dto.eveningBeforeHour.coerceIn(0, 23),
-                eveningBeforeMinute = dto.eveningBeforeMinute.coerceIn(0, 59)
+                eveningBeforeMinute = dto.eveningBeforeMinute.coerceIn(0, 59),
+                homeWidgetOrder = HomeWidgetType.normalizeOrder(
+                    dto.homeWidgetOrder.mapNotNull { enumValueOrNull<HomeWidgetType>(it) }
+                )
             )
         }
 

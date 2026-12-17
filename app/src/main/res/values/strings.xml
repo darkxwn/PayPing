@@ -398,7 +398,8 @@
     <string name="snackbar_unarchived">%1$s restored from archive</string>
 
     <!-- Home Chart & History Context Menu -->
-    <string name="home_chart_title">Daily schedule</string>
+    <string name="home_chart_title">Upcoming expenses</string>
+    <string name="home_chart_select_day_hint">Tap a bar to view daily amount</string>
     <string name="home_chart_period_week">Week</string>
     <string name="home_chart_period_month">Month</string>
     <string name="home_chart_period_half_year">6 mos</string>
@@ -413,14 +414,23 @@
     <string name="dialog_delete_history_multi_body">Delete %1$d selected history entries? This cannot be undone.</string>
 
     <!-- Category Chart & History Grouping/Filters -->
-    <string name="home_category_chart_title">By category</string>
+    <string name="home_category_chart_title">Expenses by category</string>
     <string name="home_category_chart_empty">No expenses in this period</string>
+    <string name="home_edit_widgets_title">Widget order</string>
+    <string name="home_edit_widgets_done">Done</string>
+    <string name="home_widget_summary">Overview</string>
+    <string name="home_widget_calendar">Calendar</string>
+    <string name="home_widget_daily_chart">Upcoming expenses</string>
+    <string name="home_widget_category_chart">Expenses by category</string>
+    <string name="home_widget_move_up">Move up</string>
+    <string name="home_widget_move_down">Move down</string>
     <string name="history_group_this_week">This week</string>
     <string name="history_group_this_month">This month</string>
     <string name="history_group_older">Earlier</string>
     <string name="history_filter_period_all">All time</string>
-    <string name="history_filter_period_7d">7 days</string>
-    <string name="history_filter_period_30d">30 days</string>
+    <string name="history_filter_period_all_short">All</string>
+    <string name="history_filter_period_7d">Week</string>
+    <string name="history_filter_period_30d">Month</string>
     <string name="history_filter_period_year">Year</string>
     <string name="history_filter_period_custom">Custom</string>
     <string name="history_filter_period_title">Time period</string>
@@ -428,6 +438,7 @@
     <string name="history_filter_to_date">To</string>
     <string name="history_filter_payment_all">All payments</string>
     <string name="history_filter_payment_title">Select payment</string>
+    <string name="history_filter_clear">Clear filter</string>
     <string name="history_filter_reset">Reset</string>
     <string name="history_filter_empty_title">No matching entries</string>
     <string name="history_filter_empty_subtitle">Try adjusting or resetting the active filters.</string>

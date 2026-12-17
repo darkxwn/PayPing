@@ -398,7 +398,8 @@
     <string name="snackbar_unarchived">%1$s возвращено из архива</string>
 
     <!-- Home Chart & History Context Menu -->
-    <string name="home_chart_title">Сумма по дням</string>
+    <string name="home_chart_title">Предстоящие траты</string>
+    <string name="home_chart_select_day_hint">Нажмите на столбик для суммы за день</string>
     <string name="home_chart_period_week">Неделя</string>
     <string name="home_chart_period_month">Месяц</string>
     <string name="home_chart_period_half_year">Полгода</string>
@@ -413,14 +414,23 @@
     <string name="dialog_delete_history_multi_body">Удалить выбранные записи (%1$d шт.)? Отменить это действие нельзя.</string>
 
     <!-- Category Chart & History Grouping/Filters -->
-    <string name="home_category_chart_title">По категориям</string>
+    <string name="home_category_chart_title">Расходы по категориям</string>
     <string name="home_category_chart_empty">В выбранном периоде трат нет</string>
+    <string name="home_edit_widgets_title">Порядок виджетов</string>
+    <string name="home_edit_widgets_done">Готово</string>
+    <string name="home_widget_summary">Сводка</string>
+    <string name="home_widget_calendar">Календарь</string>
+    <string name="home_widget_daily_chart">Предстоящие траты</string>
+    <string name="home_widget_category_chart">Расходы по категориям</string>
+    <string name="home_widget_move_up">Поднять выше</string>
+    <string name="home_widget_move_down">Опустить ниже</string>
     <string name="history_group_this_week">На этой неделе</string>
     <string name="history_group_this_month">В этом месяце</string>
     <string name="history_group_older">Давно</string>
     <string name="history_filter_period_all">Весь период</string>
-    <string name="history_filter_period_7d">7 дней</string>
-    <string name="history_filter_period_30d">30 дней</string>
+    <string name="history_filter_period_all_short">Все</string>
+    <string name="history_filter_period_7d">Неделя</string>
+    <string name="history_filter_period_30d">Месяц</string>
     <string name="history_filter_period_year">Год</string>
     <string name="history_filter_period_custom">Выбрать</string>
     <string name="history_filter_period_title">Промежуток времени</string>
@@ -428,6 +438,7 @@
     <string name="history_filter_to_date">По дату</string>
     <string name="history_filter_payment_all">Все списания</string>
     <string name="history_filter_payment_title">Выбор списания</string>
+    <string name="history_filter_clear">Сбросить фильтр</string>
     <string name="history_filter_reset">Сбросить</string>
     <string name="history_filter_empty_title">Ничего не найдено</string>
     <string name="history_filter_empty_subtitle">Попробуйте изменить или сбросить выбранные фильтры.</string>

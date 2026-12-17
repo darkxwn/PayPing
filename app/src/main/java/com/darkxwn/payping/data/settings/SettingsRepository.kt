@@ -19,6 +19,7 @@ import com.darkxwn.payping.domain.model.BottomBarStyle
 import com.darkxwn.payping.domain.model.CurrencyCatalog
 import com.darkxwn.payping.domain.model.CurrencyOption
 import com.darkxwn.payping.domain.model.FontScaleRange
+import com.darkxwn.payping.domain.model.HomeWidgetType
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.NotificationDoneActionMode
 import com.darkxwn.payping.domain.model.PaletteStyle
@@ -63,6 +64,7 @@ class SettingsRepository(private val context: Context) {
         val EVENING_BEFORE_ENABLED = booleanPreferencesKey("evening_before_enabled")
         val EVENING_BEFORE_HOUR = intPreferencesKey("evening_before_hour")
         val EVENING_BEFORE_MINUTE = intPreferencesKey("evening_before_minute")
+        val HOME_WIDGET_ORDER = stringPreferencesKey("home_widget_order")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -100,6 +102,7 @@ class SettingsRepository(private val context: Context) {
         val eveningBeforeEnabled = prefs[Keys.EVENING_BEFORE_ENABLED] ?: false
         val eveningBeforeHour = (prefs[Keys.EVENING_BEFORE_HOUR] ?: 20).coerceIn(0, 23)
         val eveningBeforeMinute = (prefs[Keys.EVENING_BEFORE_MINUTE] ?: 0).coerceIn(0, 59)
+        val homeWidgetOrder = HomeWidgetType.decode(prefs[Keys.HOME_WIDGET_ORDER])
 
         AppSettings(
             language = language,
@@ -131,7 +134,8 @@ class SettingsRepository(private val context: Context) {
             quietHoursBehavior = quietHoursBehavior,
             eveningBeforeEnabled = eveningBeforeEnabled,
             eveningBeforeHour = eveningBeforeHour,
-            eveningBeforeMinute = eveningBeforeMinute
+            eveningBeforeMinute = eveningBeforeMinute,
+            homeWidgetOrder = homeWidgetOrder
         )
     }
 
@@ -312,6 +316,12 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun setHomeWidgetOrder(order: List<HomeWidgetType>) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.HOME_WIDGET_ORDER] = HomeWidgetType.encode(order)
+        }
+    }
+
     suspend fun recordRecentCurrency(currencyCode: String) {
         val validCode = CurrencyOption.fromCode(currencyCode).code
         context.settingsDataStore.edit { prefs ->
@@ -361,6 +371,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.EVENING_BEFORE_ENABLED] = imported.eveningBeforeEnabled
             prefs[Keys.EVENING_BEFORE_HOUR] = imported.eveningBeforeHour.coerceIn(0, 23)
             prefs[Keys.EVENING_BEFORE_MINUTE] = imported.eveningBeforeMinute.coerceIn(0, 59)
+            prefs[Keys.HOME_WIDGET_ORDER] = HomeWidgetType.encode(imported.homeWidgetOrder)
         }
     }
 

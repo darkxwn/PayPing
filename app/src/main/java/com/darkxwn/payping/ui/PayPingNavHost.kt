@@ -335,6 +335,9 @@ fun PayPingAppScreen(
                                     onReminderClick = { id ->
                                         navController.navigate(DetailRoute.create(id))
                                     },
+                                    onHomeWidgetOrderChange = { order ->
+                                        viewModel.setHomeWidgetOrder(order)
+                                    },
                                     bottomBarClearance = floatingClearance
                                 )
                             }

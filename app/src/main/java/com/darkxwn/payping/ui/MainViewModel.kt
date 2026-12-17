@@ -23,6 +23,7 @@ import com.darkxwn.payping.domain.model.AppLockTimeout
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.AppThemeMode
 import com.darkxwn.payping.domain.model.BottomBarStyle
+import com.darkxwn.payping.domain.model.HomeWidgetType
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.NotificationDoneActionMode
 import com.darkxwn.payping.domain.model.PaletteStyle
@@ -450,6 +451,12 @@ class PayPingViewModel(
     fun setHideNotificationAmounts(hidden: Boolean) {
         viewModelScope.launch {
             settingsRepository.setHideNotificationAmounts(hidden)
+        }
+    }
+
+    fun setHomeWidgetOrder(order: List<HomeWidgetType>) {
+        viewModelScope.launch {
+            settingsRepository.setHomeWidgetOrder(order)
         }
     }
 

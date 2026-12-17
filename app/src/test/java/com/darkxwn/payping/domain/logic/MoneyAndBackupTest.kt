@@ -11,6 +11,7 @@ import com.darkxwn.payping.domain.model.BottomBarStyle
 import com.darkxwn.payping.domain.model.BuiltInCategory
 import com.darkxwn.payping.domain.model.CategoryCatalog
 import com.darkxwn.payping.domain.model.CurrencyCatalog
+import com.darkxwn.payping.domain.model.HomeWidgetType
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.NotificationDoneActionMode
 import com.darkxwn.payping.domain.model.PaletteStyle
@@ -164,7 +165,13 @@ class MoneyAndBackupTest {
             quietHoursBehavior = QuietHoursBehavior.BEFORE,
             eveningBeforeEnabled = true,
             eveningBeforeHour = 20,
-            eveningBeforeMinute = 30
+            eveningBeforeMinute = 30,
+            homeWidgetOrder = listOf(
+                HomeWidgetType.CALENDAR,
+                HomeWidgetType.SUMMARY,
+                HomeWidgetType.CATEGORY_CHART,
+                HomeWidgetType.DAILY_CHART
+            )
         )
 
         val encoded = BackupSerializer.encode(
@@ -254,6 +261,8 @@ class MoneyAndBackupTest {
         assertEquals(LiquidGlassLevel.NONE, settings.liquidGlassLevel)
         assertTrue(settings.useSystemFontScale)
         assertEquals(100, settings.fontScalePercent)
+        assertEquals(HomeWidgetType.DEFAULT_ORDER, settings.homeWidgetOrder)
+        assertEquals(HomeWidgetType.CALENDAR, settings.homeWidgetOrder[1])
     }
 
     @Test
@@ -283,5 +292,31 @@ class MoneyAndBackupTest {
             ],"history":[]}
         """.trimIndent()
         assertTrue(BackupSerializer.decode(blankTitleJson).isFailure)
+    }
+
+    @Test
+    fun homeWidgetOrder_normalizesAndEncodesCorrectly() {
+        assertEquals(
+            listOf(
+                HomeWidgetType.SUMMARY,
+                HomeWidgetType.CALENDAR,
+                HomeWidgetType.DAILY_CHART,
+                HomeWidgetType.CATEGORY_CHART
+            ),
+            HomeWidgetType.DEFAULT_ORDER
+        )
+        assertEquals(
+            HomeWidgetType.DEFAULT_ORDER,
+            HomeWidgetType.decode(null)
+        )
+        assertEquals(
+            listOf(
+                HomeWidgetType.CATEGORY_CHART,
+                HomeWidgetType.SUMMARY,
+                HomeWidgetType.CALENDAR,
+                HomeWidgetType.DAILY_CHART
+            ),
+            HomeWidgetType.decode("CATEGORY_CHART,UNKNOWN,SUMMARY,CATEGORY_CHART")
+        )
     }
 }
