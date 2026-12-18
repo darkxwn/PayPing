@@ -757,6 +757,14 @@ private fun DailyPaymentsChartCard(
         emptyText = stringResource(R.string.home_chart_empty),
         defaultCurrencyCode = defaultCurrencyCode,
         language = language,
+        periodSummaryLabel = { period ->
+            when (period) {
+                ChartPeriod.WEEK -> stringResource(R.string.home_upcoming_sum_week)
+                ChartPeriod.MONTH -> stringResource(R.string.home_upcoming_sum_month)
+                ChartPeriod.HALF_YEAR -> stringResource(R.string.home_upcoming_sum_half_year)
+                ChartPeriod.YEAR -> stringResource(R.string.home_upcoming_sum_year)
+            }
+        },
         buildSummary = { period, preferredCurrency ->
             remember(reminders, today, period, preferredCurrency) {
                 ReminderPlanner.buildDailyChart(
@@ -782,6 +790,14 @@ private fun PastExpensesChartCard(
         emptyText = stringResource(R.string.home_past_chart_empty),
         defaultCurrencyCode = defaultCurrencyCode,
         language = language,
+        periodSummaryLabel = { period ->
+            when (period) {
+                ChartPeriod.WEEK -> stringResource(R.string.home_past_sum_week)
+                ChartPeriod.MONTH -> stringResource(R.string.home_past_sum_month)
+                ChartPeriod.HALF_YEAR -> stringResource(R.string.home_past_sum_half_year)
+                ChartPeriod.YEAR -> stringResource(R.string.home_past_sum_year)
+            }
+        },
         buildSummary = { period, preferredCurrency ->
             remember(history, today, period, preferredCurrency) {
                 ReminderPlanner.buildPastDailyChart(
@@ -801,6 +817,7 @@ private fun DailyBarChartCard(
     emptyText: String,
     defaultCurrencyCode: String,
     language: AppLanguage,
+    periodSummaryLabel: @Composable (ChartPeriod) -> String,
     buildSummary: @Composable (period: ChartPeriod, preferredCurrency: String) -> DailyChartSummary
 ) {
     var selectedPeriodName by rememberSaveable { mutableStateOf(ChartPeriod.WEEK.name) }
@@ -891,11 +908,25 @@ private fun DailyBarChartCard(
                         )
                     } else {
                         Text(
-                            text = stringResource(R.string.home_chart_select_day_hint),
+                            text = periodSummaryLabel(selectedPeriod),
                             style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = MoneyFormat.formatMinorAmount(
+                                chartSummary.totalMinor,
+                                chartSummary.currencyCode
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }

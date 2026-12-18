@@ -51,14 +51,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -109,16 +107,14 @@ fun CategoryPickerSheet(
     onSaveNewCategory: (PaymentCategory) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val langTag = remember(language) {
         language.resolvedLocaleTag(resolveSystemLanguageTag())
     }
     val builtIn = remember(langTag) { CategoryCatalog.builtInCategories(langTag) }
     var showCreateDialog by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    PayPingModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
@@ -556,7 +552,6 @@ fun ServiceBadgePickerSheet(
     onApply: (badgeIconKey: String?, badgeText: String?, badgeColorArgb: Long) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val langTag = remember(language) {
         language.resolvedLocaleTag(resolveSystemLanguageTag())
     }
@@ -601,9 +596,8 @@ fun ServiceBadgePickerSheet(
         )).distinct()
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    PayPingModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
@@ -919,10 +913,8 @@ fun PaymentTypePickerSheet(
     onSelect: (PaymentType) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    PayPingModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
@@ -1003,13 +995,11 @@ fun RecurrencePickerSheet(
     onSelect: (RecurrenceType) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val options = remember(allowOnce) {
         if (allowOnce) RecurrenceType.entries else RecurrenceType.entries.filter { it != RecurrenceType.ONCE }
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    PayPingModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
@@ -1082,16 +1072,14 @@ fun PeriodDurationPickerSheet(
     onConfirm: (count: Int, unit: PeriodUnit) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var countInput by remember(initialCount) {
         mutableStateOf(initialCount.coerceIn(1, 365).toString())
     }
     var selectedUnit by remember(initialUnit) { mutableStateOf(initialUnit) }
     val parsedCount = countInput.toIntOrNull()?.takeIf { it in 1..365 }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    PayPingModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
@@ -1288,7 +1276,6 @@ fun ConfirmDonePaymentDialog(
     onDismiss: () -> Unit,
     onConfirm: (amountMinor: Long, periodCount: Int?, periodUnit: PeriodUnit?) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isPeriodRecurrence = reminder.recurrence == RecurrenceType.PERIOD
     val currencySymbol = remember(reminder.currencyCode) {
         CurrencyOption.symbolFor(reminder.currencyCode)
@@ -1309,9 +1296,8 @@ fun ConfirmDonePaymentDialog(
     var selectedUnit by remember(reminder.id) { mutableStateOf(reminder.recurrenceIntervalUnit) }
     val parsedCount = countInput.toIntOrNull()?.takeIf { it in 1..365 }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    PayPingModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
@@ -1476,12 +1462,10 @@ fun RemindDaysPickerSheet(
     onConfirm: (Set<Int>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var currentSelection by remember(selectedDays) { mutableStateOf(selectedDays) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    PayPingModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
@@ -1583,7 +1567,6 @@ fun AppPackagePickerSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var search by remember { mutableStateOf("") }
     var apps by remember { mutableStateOf<List<InstalledAppEntry>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -1618,9 +1601,8 @@ fun AppPackagePickerSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    PayPingModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier

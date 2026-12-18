@@ -263,19 +263,22 @@
     <string name="notification_timing_section">Время уведомлений</string>
     <string name="notification_default_time_title">Время по умолчанию</string>
     <string name="notification_default_time_desc">Подставляется при создании новых списаний</string>
-    <string name="notification_evening_before_title">Накануне вечером</string>
-    <string name="notification_evening_before_desc">Переносит напоминание за 1 день на выбранное вечернее время</string>
-    <string name="notification_evening_time_label">Время накануне</string>
     <string name="notification_quiet_hours_section">Тихие часы</string>
     <string name="notification_quiet_hours_title">Не беспокоить в тихие часы</string>
-    <string name="notification_quiet_hours_desc">Уведомления в этот период откладываются до его окончания</string>
+    <string name="notification_quiet_hours_desc">Уведомления в этот период сдвигаются к границе тихих часов</string>
     <string name="notification_quiet_from">С</string>
     <string name="notification_quiet_to">До</string>
     <string name="notification_quiet_behavior_label">Если уведомление попадает в тихие часы</string>
-    <string name="notification_quiet_before">Накануне</string>
+    <string name="notification_quiet_before">Перед</string>
     <string name="notification_quiet_after">После</string>
     <string name="notification_quiet_before_hint">Придёт перед началом тихих часов (в %1$s)</string>
-    <string name="notification_quiet_after_hint">Отложится до окончания тихих часов (в %1$s)</string>
+    <string name="notification_quiet_after_hint">Придёт после окончания тихих часов (в %1$s)</string>
+    <string name="notification_quiet_offset_before_label">Насколько раньше</string>
+    <string name="notification_quiet_offset_after_label">Насколько позже</string>
+    <string name="notification_quiet_offset_minutes_input">Минуты (0–360)</string>
+    <string name="notification_quiet_offset_m">%1$d мин</string>
+    <string name="notification_quiet_offset_h">%1$d ч</string>
+    <string name="notification_quiet_offset_hm">%1$d ч %2$d мин</string>
 
     <string name="settings_security">Безопасность</string>
     <string name="security_section_lock">Блокировка входа</string>
@@ -399,7 +402,14 @@
 
     <!-- Home Chart & History Context Menu -->
     <string name="home_chart_title">Предстоящие траты</string>
-    <string name="home_chart_select_day_hint">Нажмите на столбик для суммы за день</string>
+    <string name="home_upcoming_sum_week">Нужно за неделю</string>
+    <string name="home_upcoming_sum_month">Нужно за месяц</string>
+    <string name="home_upcoming_sum_half_year">Нужно за полгода</string>
+    <string name="home_upcoming_sum_year">Нужно за год</string>
+    <string name="home_past_sum_week">Потрачено за неделю</string>
+    <string name="home_past_sum_month">Потрачено за месяц</string>
+    <string name="home_past_sum_half_year">Потрачено за полгода</string>
+    <string name="home_past_sum_year">Потрачено за год</string>
     <string name="home_chart_period_week">Неделя</string>
     <string name="home_chart_period_month">Месяц</string>
     <string name="home_chart_period_half_year">Полгода</string>

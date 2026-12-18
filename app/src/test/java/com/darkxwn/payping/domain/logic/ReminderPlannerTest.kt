@@ -117,7 +117,7 @@ class ReminderPlannerTest {
     }
 
     @Test
-    fun computeFutureTriggers_appliesEveningBeforeAndQuietHours() {
+    fun computeFutureTriggers_appliesQuietHoursAndOffset() {
         val zone = ZoneId.of("Europe/Moscow")
         val now = ZonedDateTime.of(2026, 11, 24, 9, 0, 0, 0, zone)
         val item = reminder(
@@ -130,42 +130,63 @@ class ReminderPlannerTest {
             minute = 0
         ).copy(remindDaysBefore = listOf(0, 1))
 
-        val policy = NotificationTimingPolicy(
+        val afterPolicy = NotificationTimingPolicy(
             quietHoursEnabled = true,
             quietHoursStartHour = 22,
             quietHoursStartMinute = 0,
             quietHoursEndHour = 8,
             quietHoursEndMinute = 30,
-            eveningBeforeEnabled = true,
-            eveningBeforeHour = 20,
-            eveningBeforeMinute = 15
+            quietHoursBehavior = QuietHoursBehavior.AFTER,
+            quietHoursOffsetMinutes = 15
         )
 
-        val triggers = NotificationScheduleCalculator.computeFutureTriggers(item, now, zone, policy)
+        val triggers = NotificationScheduleCalculator.computeFutureTriggers(item, now, zone, afterPolicy)
         assertEquals(2, triggers.size)
 
-        // daysBefore = 0 (Nov 26 07:00) falls inside 22:00..08:30 quiet hours -> deferred to Nov 26 08:30
+        // daysBefore = 0 (Nov 26 07:00) falls inside 22:00..08:30 quiet hours -> 08:30 + 15m = 08:45
         assertEquals(
-            ZonedDateTime.of(2026, 11, 26, 8, 30, 0, 0, zone).toInstant().toEpochMilli(),
+            ZonedDateTime.of(2026, 11, 26, 8, 45, 0, 0, zone).toInstant().toEpochMilli(),
             triggers[0].triggerAtEpochMillis
         )
-        // daysBefore = 1 shifts to Nov 25 20:15 (outside quiet hours)
+        // daysBefore = 1 (Nov 25 07:00) falls inside quiet hours -> Nov 25 08:45 (not shifted to evening)
         assertEquals(
-            ZonedDateTime.of(2026, 11, 25, 20, 15, 0, 0, zone).toInstant().toEpochMilli(),
+            ZonedDateTime.of(2026, 11, 25, 8, 45, 0, 0, zone).toInstant().toEpochMilli(),
             triggers[1].triggerAtEpochMillis
         )
 
         assertTrue(
             NotificationScheduleCalculator.isWithinQuietHours(
                 ZonedDateTime.of(2026, 11, 25, 23, 0, 0, 0, zone),
-                policy
+                afterPolicy
             )
         )
         assertFalse(
             NotificationScheduleCalculator.isWithinQuietHours(
                 ZonedDateTime.of(2026, 11, 26, 8, 30, 0, 0, zone),
-                policy
+                afterPolicy
             )
+        )
+
+        val beforeWithOffsetPolicy = NotificationTimingPolicy(
+            quietHoursEnabled = true,
+            quietHoursStartHour = 22,
+            quietHoursStartMinute = 0,
+            quietHoursEndHour = 8,
+            quietHoursEndMinute = 30,
+            quietHoursBehavior = QuietHoursBehavior.BEFORE,
+            quietHoursOffsetMinutes = 30
+        )
+        val beforeTriggers = NotificationScheduleCalculator.computeFutureTriggers(
+            item,
+            now,
+            zone,
+            beforeWithOffsetPolicy
+        )
+        assertEquals(2, beforeTriggers.size)
+        // Nov 26 07:00 shifted 30 min before Nov 25 22:00 -> Nov 25 21:30
+        assertEquals(
+            ZonedDateTime.of(2026, 11, 25, 21, 30, 0, 0, zone).toInstant().toEpochMilli(),
+            beforeTriggers[0].triggerAtEpochMillis
         )
     }
 

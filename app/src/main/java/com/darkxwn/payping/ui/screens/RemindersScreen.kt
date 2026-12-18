@@ -57,14 +57,12 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,6 +91,7 @@ import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.ui.MainUiState
 import com.darkxwn.payping.ui.components.ConfirmDonePaymentDialog
+import com.darkxwn.payping.ui.components.PayPingModalBottomSheet
 import com.darkxwn.payping.ui.components.PayPingSegmentedControl
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
 import com.darkxwn.payping.ui.components.RecurrenceAndDurationBadge
@@ -899,7 +898,6 @@ private fun TemplatePickerSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val langTag = remember(language) {
         language.resolvedLocaleTag(resolveSystemLanguageTag())
     }
@@ -909,9 +907,8 @@ private fun TemplatePickerSheet(
         templates.filter { it.matchesQuery(search) }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    PayPingModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier

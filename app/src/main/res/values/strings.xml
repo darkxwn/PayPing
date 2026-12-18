@@ -263,19 +263,22 @@
     <string name="notification_timing_section">Schedule</string>
     <string name="notification_default_time_title">Default notification time</string>
     <string name="notification_default_time_desc">Used when creating new payments</string>
-    <string name="notification_evening_before_title">Evening before</string>
-    <string name="notification_evening_before_desc">Shifts 1-day advance reminders to the selected evening time</string>
-    <string name="notification_evening_time_label">Evening time</string>
     <string name="notification_quiet_hours_section">Quiet hours</string>
     <string name="notification_quiet_hours_title">Do not disturb during quiet hours</string>
-    <string name="notification_quiet_hours_desc">Reminders in this window are postponed until it ends</string>
+    <string name="notification_quiet_hours_desc">Reminders in this window are shifted before or after quiet hours</string>
     <string name="notification_quiet_from">From</string>
     <string name="notification_quiet_to">Until</string>
     <string name="notification_quiet_behavior_label">When reminder falls in quiet hours</string>
     <string name="notification_quiet_before">Before</string>
     <string name="notification_quiet_after">After</string>
-    <string name="notification_quiet_before_hint">Delivers right before quiet hours begin (at %1$s)</string>
-    <string name="notification_quiet_after_hint">Postponed until quiet hours end (at %1$s)</string>
+    <string name="notification_quiet_before_hint">Delivers before quiet hours begin (at %1$s)</string>
+    <string name="notification_quiet_after_hint">Delivers after quiet hours end (at %1$s)</string>
+    <string name="notification_quiet_offset_before_label">Earlier by</string>
+    <string name="notification_quiet_offset_after_label">Later by</string>
+    <string name="notification_quiet_offset_minutes_input">Minutes (0–360)</string>
+    <string name="notification_quiet_offset_m">%1$d min</string>
+    <string name="notification_quiet_offset_h">%1$d hr</string>
+    <string name="notification_quiet_offset_hm">%1$d hr %2$d min</string>
 
     <string name="settings_security">Security</string>
     <string name="security_section_lock">App lock</string>
@@ -399,7 +402,14 @@
 
     <!-- Home Chart & History Context Menu -->
     <string name="home_chart_title">Upcoming expenses</string>
-    <string name="home_chart_select_day_hint">Tap a bar to view daily amount</string>
+    <string name="home_upcoming_sum_week">Needed for week</string>
+    <string name="home_upcoming_sum_month">Needed for month</string>
+    <string name="home_upcoming_sum_half_year">Needed for 6 months</string>
+    <string name="home_upcoming_sum_year">Needed for year</string>
+    <string name="home_past_sum_week">Spent this week</string>
+    <string name="home_past_sum_month">Spent this month</string>
+    <string name="home_past_sum_half_year">Spent in 6 months</string>
+    <string name="home_past_sum_year">Spent this year</string>
     <string name="home_chart_period_week">Week</string>
     <string name="home_chart_period_month">Month</string>
     <string name="home_chart_period_half_year">6 mos</string>

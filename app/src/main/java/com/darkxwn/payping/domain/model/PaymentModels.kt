@@ -251,8 +251,6 @@ data class AppSettings(
     val quietHoursEndHour: Int = 8,
     val quietHoursEndMinute: Int = 0,
     val quietHoursBehavior: QuietHoursBehavior = QuietHoursBehavior.AFTER,
-    val eveningBeforeEnabled: Boolean = false,
-    val eveningBeforeHour: Int = 20,
-    val eveningBeforeMinute: Int = 0,
+    val quietHoursOffsetMinutes: Int = 0,
     val homeWidgetOrder: List<HomeWidgetType> = HomeWidgetType.DEFAULT_ORDER
 )

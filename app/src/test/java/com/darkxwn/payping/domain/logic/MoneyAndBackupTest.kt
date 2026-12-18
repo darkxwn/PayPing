@@ -163,9 +163,7 @@ class MoneyAndBackupTest {
             quietHoursEndHour = 7,
             quietHoursEndMinute = 30,
             quietHoursBehavior = QuietHoursBehavior.BEFORE,
-            eveningBeforeEnabled = true,
-            eveningBeforeHour = 20,
-            eveningBeforeMinute = 30,
+            quietHoursOffsetMinutes = 45,
             homeWidgetOrder = listOf(
                 HomeWidgetType.CALENDAR,
                 HomeWidgetType.SUMMARY,
@@ -256,7 +254,7 @@ class MoneyAndBackupTest {
         assertEquals(0, settings.defaultNotifyMinute)
         assertFalse(settings.quietHoursEnabled)
         assertEquals(QuietHoursBehavior.AFTER, settings.quietHoursBehavior)
-        assertFalse(settings.eveningBeforeEnabled)
+        assertEquals(0, settings.quietHoursOffsetMinutes)
         assertEquals(AppFont.SYSTEM, settings.appFont)
         assertEquals(BottomBarStyle.PINNED, settings.bottomBarStyle)
         assertEquals(LiquidGlassLevel.NONE, settings.liquidGlassLevel)

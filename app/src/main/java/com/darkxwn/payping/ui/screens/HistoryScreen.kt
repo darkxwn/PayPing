@@ -61,7 +61,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -73,7 +72,6 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -107,7 +105,7 @@ import com.darkxwn.payping.domain.model.CurrencyOption
 import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentType
-import com.darkxwn.payping.ui.components.PayPingSegmentedControl
+import com.darkxwn.payping.ui.components.PayPingModalBottomSheet
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
 import com.darkxwn.payping.ui.components.RecurrenceAndDurationBadge
 import com.darkxwn.payping.ui.components.formatDateTimeMillis
@@ -776,7 +774,6 @@ private fun HistoryDateFilterSheet(
     onApply: (HistoryDateRangePreset, Long?, Long?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedPreset by remember(currentPreset) { mutableStateOf(currentPreset) }
     var startEpochDay by remember(initialStartEpochDay) {
         mutableStateOf(initialStartEpochDay ?: today.minusDays(29).toEpochDay())
@@ -793,9 +790,8 @@ private fun HistoryDateFilterSheet(
         HistoryDateRangePreset.LAST_YEAR to stringResource(R.string.history_filter_period_year)
     )
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    PayPingModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
@@ -810,14 +806,56 @@ private fun HistoryDateFilterSheet(
                 fontWeight = FontWeight.Bold
             )
 
-            PayPingSegmentedControl(
-                options = presets,
-                selected = selectedPreset.takeIf { it != HistoryDateRangePreset.CUSTOM },
-                onSelect = { preset ->
-                    selectedPreset = preset
-                    onApply(preset, null, null)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    presets.forEach { (preset, label) ->
+                        val selected = selectedPreset == preset
+                        Surface(
+                            onClick = {
+                                selectedPreset = preset
+                                onApply(preset, null, null)
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                 }
-            )
+            }
 
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -952,10 +990,8 @@ private fun HistoryPaymentFilterSheet(
     onSelect: (key: String?, title: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    PayPingModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
@@ -1368,7 +1404,6 @@ private fun HistoryEditDialog(
     onDismiss: () -> Unit,
     onRequestConfirm: (newAmountMinor: Long, newPaidAtEpochMillis: Long) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val zone = remember { ZoneId.systemDefault() }
     val initialZdt = remember(item.id, item.paidAtEpochMillis) {
         Instant.ofEpochMilli(item.paidAtEpochMillis).atZone(zone)
@@ -1396,9 +1431,8 @@ private fun HistoryEditDialog(
         CurrencyOption.symbolFor(item.currencyCode)
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    PayPingModalBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier

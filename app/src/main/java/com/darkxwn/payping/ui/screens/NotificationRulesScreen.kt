@@ -3,23 +3,31 @@ package com.darkxwn.payping.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -28,6 +36,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,19 +47,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.logic.MoneyFormat
+import com.darkxwn.payping.domain.logic.NotificationScheduleCalculator
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.NotificationDoneActionMode
 import com.darkxwn.payping.domain.model.QuietHoursBehavior
 import com.darkxwn.payping.ui.components.PayPingSegmentedControl
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
-import java.time.LocalTime
 
 private enum class RuleTimePickerTarget {
     DEFAULT_NOTIFY,
-    EVENING_BEFORE,
     QUIET_START,
     QUIET_END
 }
@@ -61,15 +70,15 @@ fun NotificationRulesScreen(
     settings: AppSettings,
     onDoneActionModeChange: (NotificationDoneActionMode) -> Unit,
     onDefaultNotifyTimeChange: (Int, Int) -> Unit,
-    onEveningBeforeEnabledChange: (Boolean) -> Unit,
-    onEveningBeforeTimeChange: (Int, Int) -> Unit,
     onQuietHoursEnabledChange: (Boolean) -> Unit,
     onQuietHoursRangeChange: (Int, Int, Int, Int) -> Unit,
     onQuietHoursBehaviorChange: (QuietHoursBehavior) -> Unit,
+    onQuietHoursOffsetMinutesChange: (Int) -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var activePicker by remember { mutableStateOf<RuleTimePickerTarget?>(null) }
+    var showOffsetDialog by remember { mutableStateOf(false) }
 
     val options = listOf(
         NotificationDoneActionMode.ALWAYS to R.string.notification_done_always,
@@ -136,32 +145,6 @@ fun NotificationRulesScreen(
                         enabled = true,
                         onClick = { activePicker = RuleTimePickerTarget.DEFAULT_NOTIFY }
                     )
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-
-                    RuleSwitchRow(
-                        icon = Icons.Rounded.Bedtime,
-                        title = stringResource(R.string.notification_evening_before_title),
-                        subtitle = stringResource(R.string.notification_evening_before_desc),
-                        checked = settings.eveningBeforeEnabled,
-                        onCheckedChange = onEveningBeforeEnabledChange
-                    )
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-
-                    RuleTimeValueRow(
-                        label = stringResource(R.string.notification_evening_time_label),
-                        hour = settings.eveningBeforeHour,
-                        minute = settings.eveningBeforeMinute,
-                        enabled = settings.eveningBeforeEnabled,
-                        onClick = { activePicker = RuleTimePickerTarget.EVENING_BEFORE }
-                    )
                 }
             }
 
@@ -220,18 +203,15 @@ fun NotificationRulesScreen(
                         QuietHoursBehavior.BEFORE to R.string.notification_quiet_before,
                         QuietHoursBehavior.AFTER to R.string.notification_quiet_after
                     )
-                    val targetTimeText = if (settings.quietHoursBehavior == QuietHoursBehavior.BEFORE) {
-                        val beforeTime = LocalTime.of(
-                            settings.quietHoursStartHour.coerceIn(0, 23),
-                            settings.quietHoursStartMinute.coerceIn(0, 59)
-                        ).minusMinutes(1)
-                        MoneyFormat.formatTime(beforeTime.hour, beforeTime.minute)
-                    } else {
-                        MoneyFormat.formatTime(
-                            settings.quietHoursEndHour.coerceIn(0, 23),
-                            settings.quietHoursEndMinute.coerceIn(0, 59)
-                        )
-                    }
+                    val targetTime = NotificationScheduleCalculator.previewAdjustedTime(
+                        quietHoursStartHour = settings.quietHoursStartHour,
+                        quietHoursStartMinute = settings.quietHoursStartMinute,
+                        quietHoursEndHour = settings.quietHoursEndHour,
+                        quietHoursEndMinute = settings.quietHoursEndMinute,
+                        behavior = settings.quietHoursBehavior,
+                        offsetMinutes = settings.quietHoursOffsetMinutes
+                    )
+                    val targetTimeText = MoneyFormat.formatTime(targetTime.hour, targetTime.minute)
                     val behaviorHint = stringResource(
                         if (settings.quietHoursBehavior == QuietHoursBehavior.BEFORE) {
                             R.string.notification_quiet_before_hint
@@ -264,6 +244,24 @@ fun NotificationRulesScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+
+                    RuleOffsetValueRow(
+                        label = stringResource(
+                            if (settings.quietHoursBehavior == QuietHoursBehavior.BEFORE) {
+                                R.string.notification_quiet_offset_before_label
+                            } else {
+                                R.string.notification_quiet_offset_after_label
+                            }
+                        ),
+                        valueText = formatOffsetMinutes(settings.quietHoursOffsetMinutes),
+                        enabled = settings.quietHoursEnabled,
+                        onClick = { showOffsetDialog = true }
+                    )
                 }
             }
         }
@@ -272,7 +270,6 @@ fun NotificationRulesScreen(
     activePicker?.let { target ->
         val (initialHour, initialMinute) = when (target) {
             RuleTimePickerTarget.DEFAULT_NOTIFY -> settings.defaultNotifyHour to settings.defaultNotifyMinute
-            RuleTimePickerTarget.EVENING_BEFORE -> settings.eveningBeforeHour to settings.eveningBeforeMinute
             RuleTimePickerTarget.QUIET_START -> settings.quietHoursStartHour to settings.quietHoursStartMinute
             RuleTimePickerTarget.QUIET_END -> settings.quietHoursEndHour to settings.quietHoursEndMinute
         }
@@ -291,8 +288,6 @@ fun NotificationRulesScreen(
                         when (target) {
                             RuleTimePickerTarget.DEFAULT_NOTIFY ->
                                 onDefaultNotifyTimeChange(pickerState.hour, pickerState.minute)
-                            RuleTimePickerTarget.EVENING_BEFORE ->
-                                onEveningBeforeTimeChange(pickerState.hour, pickerState.minute)
                             RuleTimePickerTarget.QUIET_START ->
                                 onQuietHoursRangeChange(
                                     pickerState.hour,
@@ -319,6 +314,18 @@ fun NotificationRulesScreen(
                     Text(stringResource(R.string.action_cancel))
                 }
             }
+        )
+    }
+
+    if (showOffsetDialog) {
+        QuietHoursOffsetDialog(
+            initialMinutes = settings.quietHoursOffsetMinutes,
+            isBefore = settings.quietHoursBehavior == QuietHoursBehavior.BEFORE,
+            onConfirm = { chosenMinutes ->
+                onQuietHoursOffsetMinutesChange(chosenMinutes)
+                showOffsetDialog = false
+            },
+            onDismiss = { showOffsetDialog = false }
         )
     }
 }
@@ -386,10 +393,9 @@ private fun RuleTimePickerRow(
 }
 
 @Composable
-private fun RuleTimeValueRow(
+private fun RuleOffsetValueRow(
     label: String,
-    hour: Int,
-    minute: Int,
+    valueText: String,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
@@ -412,7 +418,7 @@ private fun RuleTimeValueRow(
             color = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
             Text(
-                text = MoneyFormat.formatTime(hour, minute),
+                text = valueText,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -420,6 +426,129 @@ private fun RuleTimeValueRow(
             )
         }
     }
+}
+
+@Composable
+private fun formatOffsetMinutes(minutes: Int): String {
+    val clamped = minutes.coerceIn(0, 360)
+    val h = clamped / 60
+    val m = clamped % 60
+    return when {
+        h > 0 && m > 0 -> stringResource(R.string.notification_quiet_offset_hm, h, m)
+        h > 0 -> stringResource(R.string.notification_quiet_offset_h, h)
+        else -> stringResource(R.string.notification_quiet_offset_m, m)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuietHoursOffsetDialog(
+    initialMinutes: Int,
+    isBefore: Boolean,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var minutes by remember { mutableIntStateOf(initialMinutes.coerceIn(0, 360)) }
+    var textInput by remember { mutableStateOf(minutes.toString()) }
+    val presets = listOf(0, 5, 15, 30, 60, 120)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(
+                    if (isBefore) {
+                        R.string.notification_quiet_offset_before_label
+                    } else {
+                        R.string.notification_quiet_offset_after_label
+                    }
+                )
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    presets.forEach { preset ->
+                        FilterChip(
+                            selected = minutes == preset,
+                            onClick = {
+                                minutes = preset
+                                textInput = preset.toString()
+                            },
+                            label = { Text(formatOffsetMinutes(preset)) }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalIconButton(
+                        onClick = {
+                            val updated = (minutes - 5).coerceIn(0, 360)
+                            minutes = updated
+                            textInput = updated.toString()
+                        },
+                        enabled = minutes > 0
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Remove,
+                            contentDescription = null
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = textInput,
+                        onValueChange = { raw ->
+                            val digits = raw.filter { it.isDigit() }.take(3)
+                            textInput = digits
+                            digits.toIntOrNull()?.let { parsed ->
+                                minutes = parsed.coerceIn(0, 360)
+                            }
+                        },
+                        label = { Text(stringResource(R.string.notification_quiet_offset_minutes_input)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    FilledTonalIconButton(
+                        onClick = {
+                            val updated = (minutes + 5).coerceIn(0, 360)
+                            minutes = updated
+                            textInput = updated.toString()
+                        },
+                        enabled = minutes < 360
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val finalMinutes = (textInput.toIntOrNull() ?: minutes).coerceIn(0, 360)
+                    onConfirm(finalMinutes)
+                }
+            ) {
+                Text(stringResource(R.string.action_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
 }
 
 @Composable

@@ -73,9 +73,7 @@ data class BackupSettingsDto(
     val quietHoursEndHour: Int = 8,
     val quietHoursEndMinute: Int = 0,
     val quietHoursBehavior: String? = null,
-    val eveningBeforeEnabled: Boolean = false,
-    val eveningBeforeHour: Int = 20,
-    val eveningBeforeMinute: Int = 0,
+    val quietHoursOffsetMinutes: Int = 0,
     val homeWidgetOrder: List<String> = emptyList()
 )
 
@@ -202,9 +200,7 @@ object BackupSerializer {
                 quietHoursEndHour = settings.quietHoursEndHour.coerceIn(0, 23),
                 quietHoursEndMinute = settings.quietHoursEndMinute.coerceIn(0, 59),
                 quietHoursBehavior = settings.quietHoursBehavior.name,
-                eveningBeforeEnabled = settings.eveningBeforeEnabled,
-                eveningBeforeHour = settings.eveningBeforeHour.coerceIn(0, 23),
-                eveningBeforeMinute = settings.eveningBeforeMinute.coerceIn(0, 59),
+                quietHoursOffsetMinutes = settings.quietHoursOffsetMinutes.coerceIn(0, 360),
                 homeWidgetOrder = HomeWidgetType.normalizeOrder(settings.homeWidgetOrder).map { it.name }
             ),
             categories = categories.filterNot { it.isBuiltIn }.map { category ->
@@ -320,9 +316,7 @@ object BackupSerializer {
                 quietHoursBehavior = QuietHoursBehavior.entries.firstOrNull {
                     it.name == dto.quietHoursBehavior
                 } ?: QuietHoursBehavior.AFTER,
-                eveningBeforeEnabled = dto.eveningBeforeEnabled,
-                eveningBeforeHour = dto.eveningBeforeHour.coerceIn(0, 23),
-                eveningBeforeMinute = dto.eveningBeforeMinute.coerceIn(0, 59),
+                quietHoursOffsetMinutes = dto.quietHoursOffsetMinutes.coerceIn(0, 360),
                 homeWidgetOrder = HomeWidgetType.normalizeOrder(
                     dto.homeWidgetOrder.mapNotNull { enumValueOrNull<HomeWidgetType>(it) }
                 )

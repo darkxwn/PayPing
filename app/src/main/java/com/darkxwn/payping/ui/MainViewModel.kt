@@ -410,20 +410,6 @@ class PayPingViewModel(
         }
     }
 
-    fun setEveningBeforeEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setEveningBeforeEnabled(enabled)
-            paymentRepository.rescheduleAllReminders()
-        }
-    }
-
-    fun setEveningBeforeTime(hour: Int, minute: Int) {
-        viewModelScope.launch {
-            settingsRepository.setEveningBeforeTime(hour, minute)
-            paymentRepository.rescheduleAllReminders()
-        }
-    }
-
     fun setQuietHoursEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setQuietHoursEnabled(enabled)
@@ -441,6 +427,13 @@ class PayPingViewModel(
     fun setQuietHoursBehavior(behavior: QuietHoursBehavior) {
         viewModelScope.launch {
             settingsRepository.setQuietHoursBehavior(behavior)
+            paymentRepository.rescheduleAllReminders()
+        }
+    }
+
+    fun setQuietHoursOffsetMinutes(minutes: Int) {
+        viewModelScope.launch {
+            settingsRepository.setQuietHoursOffsetMinutes(minutes)
             paymentRepository.rescheduleAllReminders()
         }
     }

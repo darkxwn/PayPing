@@ -463,13 +463,12 @@ fun PayPingAppScreen(
                                     settings = settings,
                                     onDoneActionModeChange = { viewModel.setNotificationDoneActionMode(it) },
                                     onDefaultNotifyTimeChange = { h, m -> viewModel.setDefaultNotifyTime(h, m) },
-                                    onEveningBeforeEnabledChange = { viewModel.setEveningBeforeEnabled(it) },
-                                    onEveningBeforeTimeChange = { h, m -> viewModel.setEveningBeforeTime(h, m) },
                                     onQuietHoursEnabledChange = { viewModel.setQuietHoursEnabled(it) },
                                     onQuietHoursRangeChange = { sh, sm, eh, em ->
                                         viewModel.setQuietHoursRange(sh, sm, eh, em)
                                     },
                                     onQuietHoursBehaviorChange = { viewModel.setQuietHoursBehavior(it) },
+                                    onQuietHoursOffsetMinutesChange = { viewModel.setQuietHoursOffsetMinutes(it) },
                                     onNavigateBack = { navController.popBackStack() }
                                 )
                             }
