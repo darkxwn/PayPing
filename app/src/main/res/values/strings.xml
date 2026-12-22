@@ -125,6 +125,14 @@
     <string name="theme_screen_animation_label">Screen transitions</string>
     <string name="theme_bottom_bar_animation_label">Bottom bar</string>
     <string name="theme_animation_speed_label">Speed</string>
+    <string name="screen_anim_none">None</string>
+    <string name="screen_anim_slide">Slide</string>
+    <string name="screen_anim_fade">Fade through</string>
+    <string name="screen_anim_spring">Spring slide</string>
+    <string name="bottom_bar_anim_none">None</string>
+    <string name="bottom_bar_anim_slide">Glide</string>
+    <string name="bottom_bar_anim_fade">Crossfade</string>
+    <string name="bottom_bar_anim_spring">Bounce</string>
     <string name="animation_style_none">None</string>
     <string name="animation_style_slide">Slide</string>
     <string name="animation_style_fade">Fade</string>
@@ -168,7 +176,7 @@
     <string name="disclaimer_section_4_title">License</string>
     <string name="disclaimer_section_4_p1">The source code is open and distributed under the GNU GPLv3 license. Third-party libraries carry their own licenses, and service names and trademarks belong to their respective owners. The author is not responsible for builds modified or distributed by third parties.</string>
     <string name="about_license_badge">GNU GPLv3</string>
-    <string name="about_description">Open-source, privacy-first tracker for subscriptions, bills, and trials. No ads, servers, or bank logins.</string>
+    <string name="about_description">Open-source, privacy-first tracker for subscriptions, bills, and trials. No ads, servers, or bank links.</string>
     <string name="about_check_updates">Check for updates</string>
     <string name="update_card_title">Updates</string>
     <string name="update_card_source">GitHub Releases</string>

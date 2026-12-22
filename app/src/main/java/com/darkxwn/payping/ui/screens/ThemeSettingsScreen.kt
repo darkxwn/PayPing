@@ -555,10 +555,10 @@ fun ThemeSettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val screenAnimOptions = listOf(
-                        ScreenAnimationStyle.NONE to R.string.animation_style_none,
-                        ScreenAnimationStyle.SLIDE to R.string.animation_style_slide,
-                        ScreenAnimationStyle.FADE to R.string.animation_style_fade,
-                        ScreenAnimationStyle.SPRING to R.string.animation_style_spring
+                        ScreenAnimationStyle.NONE to R.string.screen_anim_none,
+                        ScreenAnimationStyle.SLIDE to R.string.screen_anim_slide,
+                        ScreenAnimationStyle.FADE to R.string.screen_anim_fade,
+                        ScreenAnimationStyle.SPRING to R.string.screen_anim_spring
                     )
                     ThemeDropdownRow(
                         label = stringResource(R.string.theme_screen_animation_label),
@@ -572,10 +572,10 @@ fun ThemeSettingsScreen(
                     )
 
                     val bottomBarAnimOptions = listOf(
-                        BottomBarAnimationStyle.NONE to R.string.animation_style_none,
-                        BottomBarAnimationStyle.SLIDE to R.string.animation_style_slide,
-                        BottomBarAnimationStyle.FADE to R.string.animation_style_fade,
-                        BottomBarAnimationStyle.SPRING to R.string.animation_style_spring
+                        BottomBarAnimationStyle.NONE to R.string.bottom_bar_anim_none,
+                        BottomBarAnimationStyle.SLIDE to R.string.bottom_bar_anim_slide,
+                        BottomBarAnimationStyle.FADE to R.string.bottom_bar_anim_fade,
+                        BottomBarAnimationStyle.SPRING to R.string.bottom_bar_anim_spring
                     )
                     ThemeDropdownRow(
                         label = stringResource(R.string.theme_bottom_bar_animation_label),

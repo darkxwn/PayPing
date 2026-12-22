@@ -152,21 +152,25 @@ private fun DisclaimerSection(
         ) {
             Box(
                 modifier = Modifier
-                    .size(26.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = number.toString(),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp
+                ),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -175,9 +179,11 @@ private fun DisclaimerSection(
         paragraphs.forEach { paragraph ->
             Text(
                 text = paragraph,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                lineHeight = 20.sp
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 15.5.sp,
+                    lineHeight = 22.5.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -492,30 +498,11 @@ private fun AboutUpdateCard(
     val selected = updateState.selectedRelease
     val isError = updateState.checkError != null
     val isUpToDate = selected == null && !isError && !updateState.isChecking && updateState.hasCompletedCheck
+    val canCheck = !updateState.isChecking && !updateState.isDownloading
 
-    val statusTitle = when {
+    val rowTitle = when {
         updateState.isChecking -> stringResource(R.string.update_checking)
-        selected != null -> stringResource(R.string.update_status_available)
-        isError -> stringResource(R.string.update_status_error)
-        isUpToDate -> stringResource(R.string.update_status_up_to_date)
-        else -> stringResource(R.string.update_card_title)
-    }
-    val statusSubtitle = when {
-        updateState.isChecking -> "v${updateState.currentVersionName}"
-        selected != null -> selected.tagName
-        isError -> updateState.checkError.orEmpty()
-        isUpToDate -> "v${updateState.currentVersionName}"
-        else -> stringResource(R.string.update_card_source)
-    }
-    val badgeContainerColor = if (isError) {
-        MaterialTheme.colorScheme.errorContainer
-    } else {
-        MaterialTheme.colorScheme.primaryContainer
-    }
-    val badgeContentColor = if (isError) {
-        MaterialTheme.colorScheme.onErrorContainer
-    } else {
-        MaterialTheme.colorScheme.onPrimaryContainer
+        else -> stringResource(R.string.about_check_updates)
     }
 
     Card(
@@ -528,93 +515,85 @@ private fun AboutUpdateCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                    .clickable(enabled = canCheck, role = Role.Button, onClick = onCheckUpdates)
+                    .padding(horizontal = 16.dp, vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(badgeContainerColor),
-                    contentAlignment = Alignment.Center
-                ) {
-                    when {
-                        updateState.isChecking -> CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = badgeContentColor
-                        )
-                        isError -> Icon(
-                            imageVector = Icons.Rounded.ErrorOutline,
-                            contentDescription = null,
-                            tint = badgeContentColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        selected != null -> Icon(
-                            imageVector = Icons.Rounded.NewReleases,
-                            contentDescription = null,
-                            tint = badgeContentColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        isUpToDate -> Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = badgeContentColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        else -> Icon(
-                            imageVector = Icons.Rounded.SystemUpdate,
-                            contentDescription = null,
-                            tint = badgeContentColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                if (updateState.isChecking) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(14.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = statusTitle,
+                        text = rowTitle,
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = statusSubtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isError) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (isError) {
+                        Text(
+                            text = updateState.checkError.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else if (isUpToDate) {
+                        Text(
+                            text = stringResource(R.string.update_status_up_to_date),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.width(10.dp))
-
-                FilledTonalButton(
-                    onClick = onCheckUpdates,
-                    enabled = !updateState.isChecking && !updateState.isDownloading,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                    modifier = Modifier.height(36.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.update_check_action_short),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                if (isError) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else if (isUpToDate) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else if (selected != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.NewReleases,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                modifier = Modifier.padding(horizontal = 14.dp)
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
 
             Row(
@@ -623,7 +602,7 @@ private fun AboutUpdateCard(
                     .clickable(role = Role.Switch) {
                         onIncludePreReleasesChange(!includePreReleases)
                     }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(

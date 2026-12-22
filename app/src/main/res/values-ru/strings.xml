@@ -125,6 +125,14 @@
     <string name="theme_screen_animation_label">Переключение экранов</string>
     <string name="theme_bottom_bar_animation_label">Нижняя панель</string>
     <string name="theme_animation_speed_label">Скорость</string>
+    <string name="screen_anim_none">Нет</string>
+    <string name="screen_anim_slide">Слайд</string>
+    <string name="screen_anim_fade">Проявление</string>
+    <string name="screen_anim_spring">Пружинный сдвиг</string>
+    <string name="bottom_bar_anim_none">Нет</string>
+    <string name="bottom_bar_anim_slide">Скольжение</string>
+    <string name="bottom_bar_anim_fade">Затухание</string>
+    <string name="bottom_bar_anim_spring">Отскок</string>
     <string name="animation_style_none">Нет</string>
     <string name="animation_style_slide">Слайд</string>
     <string name="animation_style_fade">Затухание</string>
@@ -168,7 +176,7 @@
     <string name="disclaimer_section_4_title">Лицензия</string>
     <string name="disclaimer_section_4_p1">Исходный код открыт и распространяется по лицензии GNU GPLv3. Сторонние библиотеки имеют собственные лицензии, а названия и знаки сервисов принадлежат их правообладателям. За изменённые или распространяемые третьими лицами сборки автор не отвечает.</string>
     <string name="about_license_badge">GNU GPLv3</string>
-    <string name="about_description">Открытый и приватный помощник для учёта подписок, списаний и триалов. Без рекламы, серверов и банков.</string>
+    <string name="about_description">Открытый и приватный помощник для учёта подписок, списаний и триалов. Без рекламы, серверов и привязки к банкам.</string>
     <string name="about_check_updates">Проверить обновление</string>
     <string name="update_card_title">Обновления</string>
     <string name="update_card_source">GitHub Releases</string>
