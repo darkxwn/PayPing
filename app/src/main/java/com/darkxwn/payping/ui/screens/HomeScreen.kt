@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -134,8 +135,10 @@ import com.darkxwn.payping.ui.components.legibleCategoryAccentColor
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
 import kotlinx.coroutines.isActive
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
@@ -174,13 +177,24 @@ fun HomeScreen(
         LocalDate.ofEpochDay(selectedDateEpochDay)
     }
 
+    val zone = remember { ZoneId.systemDefault() }
     val remindersByDate = remember(uiState.reminders) {
         uiState.reminders
             .sortedWith(compareBy<PaymentReminder>({ it.notifyHour }, { it.notifyMinute }, { it.title.lowercase() }))
             .groupBy { it.dueDate }
     }
+    val historyByDate = remember(uiState.history, zone) {
+        uiState.history
+            .sortedByDescending { it.paidAtEpochMillis }
+            .groupBy { item ->
+                Instant.ofEpochMilli(item.paidAtEpochMillis).atZone(zone).toLocalDate()
+            }
+    }
     val selectedDayReminders = remember(remindersByDate, selectedDate) {
         remindersByDate[selectedDate].orEmpty()
+    }
+    val selectedDayHistory = remember(historyByDate, selectedDate) {
+        historyByDate[selectedDate].orEmpty()
     }
 
     val persistedOrder = remember(uiState.settings.homeWidgetOrder) {
@@ -362,7 +376,10 @@ fun HomeScreen(
                     today = today,
                     selectedDate = selectedDate,
                     remindersByDate = remindersByDate,
+                    historyByDate = historyByDate,
                     selectedDayReminders = selectedDayReminders,
+                    selectedDayHistory = selectedDayHistory,
+                    zone = zone,
                     language = uiState.settings.language,
                     onPreviousMonth = {
                         val prev = visibleMonth.minusMonths(1)
@@ -981,6 +998,7 @@ private fun PastExpensesChartCard(
         emptyText = stringResource(R.string.home_past_chart_empty),
         defaultCurrencyCode = defaultCurrencyCode,
         language = language,
+        scrollToEnd = true,
         periodSummaryLabel = { period ->
             when (period) {
                 ChartPeriod.WEEK -> stringResource(R.string.home_past_sum_week)
@@ -1008,6 +1026,7 @@ private fun DailyBarChartCard(
     emptyText: String,
     defaultCurrencyCode: String,
     language: AppLanguage,
+    scrollToEnd: Boolean = false,
     periodSummaryLabel: @Composable (ChartPeriod) -> String,
     buildSummary: @Composable (period: ChartPeriod, preferredCurrency: String) -> DailyChartSummary
 ) {
@@ -1166,7 +1185,14 @@ private fun DailyBarChartCard(
                 } else {
                     val barSlotWidth = if (selectedPeriod == ChartPeriod.MONTH) 30.dp else 24.dp
                     val labelStep = if (selectedPeriod == ChartPeriod.MONTH) 5 else 7
+                    val lazyRowState = rememberLazyListState()
+                    LaunchedEffect(selectedPeriod, chartSummary.entries.size, scrollToEnd) {
+                        if (scrollToEnd && chartSummary.entries.isNotEmpty()) {
+                            lazyRowState.scrollToItem(chartSummary.entries.lastIndex)
+                        }
+                    }
                     LazyRow(
+                        state = lazyRowState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(142.dp),
@@ -1513,7 +1539,10 @@ private fun PaymentCalendarCard(
     today: LocalDate,
     selectedDate: LocalDate,
     remindersByDate: Map<LocalDate, List<PaymentReminder>>,
+    historyByDate: Map<LocalDate, List<PaymentHistory>>,
     selectedDayReminders: List<PaymentReminder>,
+    selectedDayHistory: List<PaymentHistory>,
+    zone: ZoneId,
     language: AppLanguage,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
@@ -1663,8 +1692,11 @@ private fun PaymentCalendarCard(
                                 )
                             } else {
                                 val dayReminders = remindersByDate[date].orEmpty()
-                                val dotCount = dayReminders.size.coerceAtMost(3)
+                                val dayHistory = historyByDate[date].orEmpty()
+                                val totalEvents = dayReminders.size + dayHistory.size
+                                val dotCount = totalEvents.coerceAtMost(3)
                                 val hasOverdue = dayReminders.any { it.dueDate.isBefore(today) }
+                                val isOnlyHistory = dayReminders.isEmpty() && dayHistory.isNotEmpty()
                                 val isToday = date == today
                                 val isSelected = date == selectedDate
 
@@ -1681,6 +1713,7 @@ private fun PaymentCalendarCard(
                                 val dotColor = when {
                                     isSelected -> MaterialTheme.colorScheme.onPrimary
                                     hasOverdue -> MaterialTheme.colorScheme.error
+                                    isOnlyHistory -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                                     else -> MaterialTheme.colorScheme.primary
                                 }
                                 val cellShape = RoundedCornerShape(12.dp)
@@ -1766,13 +1799,14 @@ private fun PaymentCalendarCard(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        if (selectedDayReminders.isNotEmpty()) {
+                        val selectedTotalCount = selectedDayReminders.size + selectedDayHistory.size
+                        if (selectedTotalCount > 0) {
                             Surface(
                                 shape = RoundedCornerShape(100.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Text(
-                                    text = selectedDayReminders.size.toString(),
+                                    text = selectedTotalCount.toString(),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -1782,7 +1816,7 @@ private fun PaymentCalendarCard(
                         }
                     }
 
-                    if (selectedDayReminders.isEmpty()) {
+                    if (selectedDayReminders.isEmpty() && selectedDayHistory.isEmpty()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1809,6 +1843,12 @@ private fun PaymentCalendarCard(
                                     reminder = reminder,
                                     today = today,
                                     onClick = { onReminderClick(reminder.id) }
+                                )
+                            }
+                            selectedDayHistory.forEach { historyItem ->
+                                HomeDayHistoryCard(
+                                    item = historyItem,
+                                    zone = zone
                                 )
                             }
                         }
@@ -1928,6 +1968,91 @@ private fun HomeDayPaymentCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeDayHistoryCard(
+    item: PaymentHistory,
+    zone: ZoneId
+) {
+    val paidTime = remember(item.paidAtEpochMillis, zone) {
+        Instant.ofEpochMilli(item.paidAtEpochMillis).atZone(zone).toLocalTime()
+    }
+    val amountText = MoneyFormat.formatMinorAmount(item.amountMinor, item.currencyCode)
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PaymentBadgeAvatar(
+                title = item.title,
+                badgeIconKey = item.badgeIconKey,
+                badgeText = item.badgeText,
+                badgeColorArgb = item.badgeColorArgb,
+                size = 40.dp
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_calendar_paid_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Schedule,
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = MoneyFormat.formatTime(paidTime.hour, paidTime.minute),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = amountText,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
     }

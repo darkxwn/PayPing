@@ -95,6 +95,7 @@ import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.SubscriptionForm
 import com.darkxwn.payping.ui.MainUiState
 import com.darkxwn.payping.ui.components.ConfirmDonePaymentDialog
+import com.darkxwn.payping.ui.components.ConfirmSimpleDoneSheet
 import com.darkxwn.payping.ui.components.PayPingModalBottomSheet
 import com.darkxwn.payping.ui.components.PayPingSegmentedControl
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
@@ -122,6 +123,7 @@ fun RemindersScreen(
     modifier: Modifier = Modifier
 ) {
     var variableDoneReminder by remember { mutableStateOf<PaymentReminder?>(null) }
+    var simpleDoneReminder by remember { mutableStateOf<PaymentReminder?>(null) }
     var snoozeReminder by remember { mutableStateOf<PaymentReminder?>(null) }
     var confirmingDoneId by remember { mutableStateOf<Long?>(null) }
     var isCreateMenuExpanded by remember { mutableStateOf(false) }
@@ -136,15 +138,11 @@ fun RemindersScreen(
     }
 
     fun handleDoneTap(reminder: PaymentReminder) {
-        if (confirmingDoneId == reminder.id) {
-            confirmingDoneId = null
-            if (reminder.isVariableAmount || reminder.recurrence == RecurrenceType.PERIOD) {
-                variableDoneReminder = reminder
-            } else {
-                onMarkDoneClick(reminder.id, null, null, null)
-            }
+        confirmingDoneId = null
+        if (reminder.isVariableAmount || reminder.recurrence == RecurrenceType.PERIOD) {
+            variableDoneReminder = reminder
         } else {
-            confirmingDoneId = reminder.id
+            simpleDoneReminder = reminder
         }
     }
     Scaffold(
@@ -452,6 +450,18 @@ fun RemindersScreen(
             onConfirm = { actualMinor, periodCount, periodUnit ->
                 variableDoneReminder = null
                 onMarkDoneClick(pending.id, actualMinor, periodCount, periodUnit)
+            }
+        )
+    }
+
+    simpleDoneReminder?.let { pending ->
+        ConfirmSimpleDoneSheet(
+            reminder = pending,
+            language = uiState.settings.language,
+            onDismiss = { simpleDoneReminder = null },
+            onConfirm = {
+                simpleDoneReminder = null
+                onMarkDoneClick(pending.id, null, null, null)
             }
         )
     }
@@ -797,48 +807,54 @@ private fun ReminderCard(
                         )
                     }
                 } else {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        )
                     ) {
-                        FilledTonalButton(
-                            onClick = onDoneClick,
-                            modifier = Modifier.animateContentSize(),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = doneContainerColor,
-                                contentColor = doneContentColor
-                            )
+                        Row(
+                            modifier = Modifier.height(38.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = if (isConfirmingDone) Icons.Rounded.DoneAll else Icons.Rounded.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(
-                                    if (isConfirmingDone) R.string.action_confirm_done else R.string.action_mark_done
-                                ),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                        if (onSnoozeClick != null) {
-                            FilledTonalIconButton(
-                                onClick = onSnoozeClick,
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                ),
-                                modifier = Modifier.size(38.dp)
+                            Box(
+                                modifier = Modifier
+                                    .width(46.dp)
+                                    .height(38.dp)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                    .clickable(onClick = onDoneClick),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Snooze,
-                                    contentDescription = stringResource(R.string.action_snooze),
-                                    modifier = Modifier.size(18.dp)
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = stringResource(R.string.action_mark_done),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(19.dp)
                                 )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(38.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                            )
+                            if (onSnoozeClick != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(46.dp)
+                                        .height(38.dp)
+                                        .clickable(onClick = onSnoozeClick),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Schedule,
+                                        contentDescription = stringResource(R.string.action_snooze),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }

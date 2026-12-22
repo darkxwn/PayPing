@@ -269,7 +269,7 @@ fun ReminderDetailScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(
-                                if (isConfirmingDone) R.string.detail_confirm_done_prompt
+                                if (isConfirmingDone) R.string.action_confirm
                                 else R.string.action_mark_done
                             ),
                             fontWeight = FontWeight.SemiBold
@@ -350,8 +350,8 @@ fun ReminderDetailScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                .padding(15.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -362,21 +362,21 @@ fun ReminderDetailScreen(
                                     badgeIconKey = reminder.badgeIconKey,
                                     badgeText = reminder.badgeText,
                                     badgeColorArgb = reminder.badgeColorArgb,
-                                    size = 54.dp
+                                    size = 44.dp
                                 )
-                                Spacer(modifier = Modifier.width(14.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
                                 Column(
                                     modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
                                         text = reminder.title,
-                                        style = MaterialTheme.typography.titleLarge,
+                                        style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
                                         text = amountText,
-                                        style = MaterialTheme.typography.headlineSmall,
+                                        style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isOverdue) {
                                             MaterialTheme.colorScheme.error

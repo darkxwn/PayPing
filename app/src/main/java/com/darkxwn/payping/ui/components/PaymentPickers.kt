@@ -1810,6 +1810,85 @@ fun AppPackagePickerSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun ConfirmSimpleDoneSheet(
+    reminder: PaymentReminder,
+    language: AppLanguage,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val amountText = MoneyFormat.formatMinorAmount(reminder.amountMinor, reminder.currencyCode)
+    PayPingModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PaymentBadgeAvatar(
+                    title = reminder.title,
+                    badgeIconKey = reminder.badgeIconKey,
+                    badgeText = reminder.badgeText,
+                    badgeColorArgb = reminder.badgeColorArgb,
+                    size = 44.dp
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = reminder.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "$amountText • ${formatLocalDate(reminder.dueDate, language)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+                Button(
+                    onClick = onConfirm,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.action_mark_done),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun SnoozePaymentSheet(
     reminder: PaymentReminder,
     language: AppLanguage,

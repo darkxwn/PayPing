@@ -382,6 +382,8 @@
     <string name="history_edit_future_error">Дата и время оплаты не могут быть в будущем</string>
     <string name="history_edit_schedule_hint">Обновит только запись в истории и не повлияет на график будущих списаний.</string>
     <string name="history_edit_confirm_title">Подтвердить изменения?</string>
+    <string name="history_edit_confirm_amount_label">Сумма</string>
+    <string name="history_edit_confirm_date_label">Оплата</string>
     <string name="history_edit_confirm_body">Обновить «%1$s»?\nСумма: %2$s → %3$s\nОплата: %4$s → %5$s</string>
 
     <string name="recurrence_period">Период</string>
@@ -412,6 +414,7 @@
     <!-- Home & Calendar -->
     <string name="home_calendar_title">Календарь</string>
     <string name="home_calendar_today">Сегодня</string>
+    <string name="home_calendar_paid_badge">Оплачено</string>
     <string name="home_day_payments_title">Списания на %1$s</string>
     <string name="home_day_empty">На этот день списаний нет</string>
     <string name="status_overdue">Просрочено</string>

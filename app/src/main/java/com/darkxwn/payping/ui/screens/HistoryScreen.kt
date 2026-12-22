@@ -94,6 +94,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -757,42 +758,136 @@ fun HistoryScreen(
         val newAmountText = MoneyFormat.formatMinorAmount(confirm.newAmountMinor, confirm.item.currencyCode)
         val oldPaidText = formatDateTimeMillis(confirm.item.paidAtEpochMillis, language)
         val newPaidText = formatDateTimeMillis(confirm.newPaidAtEpochMillis, language)
-        AlertDialog(
-            onDismissRequest = { pendingConfirm = null },
-            title = { Text(stringResource(R.string.history_edit_confirm_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.history_edit_confirm_body,
-                        confirm.item.title,
-                        oldAmountText,
-                        newAmountText,
-                        oldPaidText,
-                        newPaidText
-                    )
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onEditItem(
-                            confirm.item.id,
-                            confirm.newAmountMinor,
-                            confirm.newPaidAtEpochMillis
-                        )
-                        pendingConfirm = null
-                        itemToEdit = null
-                    }
+        val amountChanged = confirm.item.amountMinor != confirm.newAmountMinor
+        val paidChanged = confirm.item.paidAtEpochMillis != confirm.newPaidAtEpochMillis
+
+        PayPingModalBottomSheet(onDismissRequest = { pendingConfirm = null }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(stringResource(R.string.action_confirm))
+                    PaymentBadgeAvatar(
+                        title = confirm.item.title,
+                        badgeIconKey = confirm.item.badgeIconKey,
+                        badgeText = confirm.item.badgeText,
+                        badgeColorArgb = confirm.item.badgeColorArgb,
+                        size = 44.dp
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.history_edit_confirm_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = confirm.item.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingConfirm = null }) {
-                    Text(stringResource(R.string.action_cancel))
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        HistoryConfirmDiffRow(
+                            label = stringResource(R.string.history_edit_confirm_amount_label),
+                            oldValue = oldAmountText,
+                            newValue = newAmountText,
+                            changed = amountChanged
+                        )
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        )
+                        HistoryConfirmDiffRow(
+                            label = stringResource(R.string.history_edit_confirm_date_label),
+                            oldValue = oldPaidText,
+                            newValue = newPaidText,
+                            changed = paidChanged
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .padding(top = 1.dp)
+                            .size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.history_edit_schedule_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { pendingConfirm = null },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                    ) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                    Button(
+                        onClick = {
+                            onEditItem(
+                                confirm.item.id,
+                                confirm.newAmountMinor,
+                                confirm.newPaidAtEpochMillis
+                            )
+                            pendingConfirm = null
+                            itemToEdit = null
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.action_confirm),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
-        )
+        }
     }
 
     if (showDateFilterSheet) {
@@ -1545,18 +1640,18 @@ private fun HistoryCard(
             onDismissRequest = onDismissMenu
         ) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_edit_payment)) },
-                leadingIcon = {
-                    Icon(imageVector = Icons.Rounded.Edit, contentDescription = null)
-                },
-                onClick = onEditClick
-            )
-            DropdownMenuItem(
                 text = { Text(stringResource(R.string.history_action_undo)) },
                 leadingIcon = {
                     Icon(imageVector = Icons.Rounded.Undo, contentDescription = null)
                 },
                 onClick = onUndoClick
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_edit_payment)) },
+                leadingIcon = {
+                    Icon(imageVector = Icons.Rounded.Edit, contentDescription = null)
+                },
+                onClick = onEditClick
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.history_action_find_all)) },
@@ -1590,6 +1685,70 @@ private fun HistoryCard(
                     )
                 },
                 onClick = onDeleteClick
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryConfirmDiffRow(
+    label: String,
+    oldValue: String,
+    newValue: String,
+    changed: Boolean
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (changed) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = oldValue,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textDecoration = TextDecoration.LineThrough,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Text(
+                    text = "→",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                ) {
+                    Text(
+                        text = newValue,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        } else {
+            Text(
+                text = newValue,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
     }
