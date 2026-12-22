@@ -631,15 +631,15 @@ private fun HomeReorderableWidgetSlot(
     val wobbleRotation = if (isEditingWidgets && !isDragged) {
         val infiniteTransition = rememberInfiniteTransition(label = "widgetWobble")
         val angle by infiniteTransition.animateFloat(
-            initialValue = -0.35f,
-            targetValue = 0.35f,
+            initialValue = -0.55f,
+            targetValue = 0.55f,
             animationSpec = infiniteRepeatable(
                 animation = tween(
-                    durationMillis = 420 + (wobbleIndex % 3) * 65,
+                    durationMillis = 290 + (wobbleIndex % 3) * 40,
                     easing = FastOutSlowInEasing
                 ),
                 repeatMode = RepeatMode.Reverse,
-                initialStartOffset = StartOffset((wobbleIndex * 140) % 380)
+                initialStartOffset = StartOffset((wobbleIndex * 95) % 240)
             ),
             label = "widgetWobbleAngle"
         )

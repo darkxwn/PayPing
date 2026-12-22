@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -105,6 +107,7 @@ import com.darkxwn.payping.domain.model.CurrencyOption
 import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentType
+import com.darkxwn.payping.ui.components.CategoryBadgeAvatar
 import com.darkxwn.payping.ui.components.PayPingModalBottomSheet
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
 import com.darkxwn.payping.ui.components.RecurrenceAndDurationBadge
@@ -139,6 +142,11 @@ private data class HistoryPaymentOption(
     val count: Int
 )
 
+private data class HistoryCategoryOption(
+    val category: PaymentCategory,
+    val count: Int
+)
+
 private fun PaymentHistory.paymentFilterKey(): String =
     reminderUid?.takeIf { it.isNotBlank() } ?: title.trim().lowercase()
 
@@ -148,6 +156,7 @@ fun HistoryScreen(
     history: List<PaymentHistory>,
     language: AppLanguage,
     onEditItem: (id: Long, amountMinor: Long, paidAtEpochMillis: Long) -> Unit = { _, _, _ -> },
+    onUndoItem: (Long) -> Unit = {},
     onDeleteItem: (Long) -> Unit,
     onDeleteItems: (Set<Long>) -> Unit = {},
     customCategories: List<PaymentCategory> = emptyList(),
@@ -165,7 +174,9 @@ fun HistoryScreen(
     var customEndEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedPaymentKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedPaymentTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedCategoryUid by rememberSaveable { mutableStateOf<String?>(null) }
     var showDateFilterSheet by remember { mutableStateOf(false) }
+    var showCategoryFilterSheet by remember { mutableStateOf(false) }
     var showPaymentFilterSheet by remember { mutableStateOf(false) }
 
     val dateRangePreset = remember(dateRangePresetName) {
@@ -182,9 +193,12 @@ fun HistoryScreen(
 
     val filteredHistory = remember(
         history,
+        customCategories,
+        langTag,
         dateRangePreset,
         customStartEpochDay,
         customEndEpochDay,
+        selectedCategoryUid,
         selectedPaymentKey,
         today,
         zone
@@ -205,8 +219,10 @@ fun HistoryScreen(
             val paidDate = Instant.ofEpochMilli(item.paidAtEpochMillis).atZone(zone).toLocalDate()
             val matchesStart = rangeStart == null || !paidDate.isBefore(rangeStart)
             val matchesEnd = rangeEnd == null || !paidDate.isAfter(rangeEnd)
+            val resolvedCatUid = CategoryCatalog.resolve(item.categoryUid, customCategories, langTag).uid
+            val matchesCategory = selectedCategoryUid == null || resolvedCatUid == selectedCategoryUid
             val matchesPayment = selectedPaymentKey == null || item.paymentFilterKey() == selectedPaymentKey
-            matchesStart && matchesEnd && matchesPayment
+            matchesStart && matchesEnd && matchesCategory && matchesPayment
         }
     }
 
@@ -224,6 +240,24 @@ fun HistoryScreen(
             Triple(HistoryTimeBucket.THIS_MONTH, R.string.history_group_this_month, buckets[HistoryTimeBucket.THIS_MONTH].orEmpty()),
             Triple(HistoryTimeBucket.OLDER, R.string.history_group_older, buckets[HistoryTimeBucket.OLDER].orEmpty())
         ).filter { it.third.isNotEmpty() }
+    }
+
+    val categoryOptions = remember(history, customCategories, langTag) {
+        history.groupBy { CategoryCatalog.resolve(it.categoryUid, customCategories, langTag).uid }
+            .map { (catUid, entries) ->
+                val resolved = CategoryCatalog.resolve(catUid, customCategories, langTag)
+                HistoryCategoryOption(
+                    category = resolved,
+                    count = entries.size
+                )
+            }
+            .sortedWith(compareByDescending<HistoryCategoryOption> { it.count }.thenBy { it.category.name.lowercase() })
+    }
+
+    val selectedCategoryName = remember(selectedCategoryUid, customCategories, langTag) {
+        selectedCategoryUid?.let { uid ->
+            CategoryCatalog.resolve(uid, customCategories, langTag).name
+        }
     }
 
     val paymentOptions = remember(history) {
@@ -378,6 +412,7 @@ fun HistoryScreen(
                         }
                     }
                     val hasPeriodFilter = dateRangePreset != HistoryDateRangePreset.ALL
+                    val hasCategoryFilter = selectedCategoryUid != null
                     val hasPaymentFilter = selectedPaymentKey != null
                     Row(
                         modifier = Modifier
@@ -416,6 +451,55 @@ fun HistoryScreen(
                                                 dateRangePresetName = HistoryDateRangePreset.ALL.name
                                                 customStartEpochDay = null
                                                 customEndEpochDay = null
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = stringResource(R.string.history_filter_clear),
+                                            modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                        )
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                    )
+                                }
+                            }
+                        )
+
+                        FilterChip(
+                            selected = hasCategoryFilter,
+                            onClick = { showCategoryFilterSheet = true },
+                            modifier = Modifier.widthIn(max = 220.dp),
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Category,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = selectedCategoryName
+                                        ?: stringResource(R.string.history_filter_category_all),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            trailingIcon = {
+                                if (hasCategoryFilter) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .clickable(
+                                                role = Role.Button,
+                                                onClickLabel = stringResource(R.string.history_filter_clear)
+                                            ) {
+                                                selectedCategoryUid = null
                                             },
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -522,6 +606,7 @@ fun HistoryScreen(
                                         dateRangePresetName = HistoryDateRangePreset.ALL.name
                                         customStartEpochDay = null
                                         customEndEpochDay = null
+                                        selectedCategoryUid = null
                                         selectedPaymentKey = null
                                         selectedPaymentTitle = null
                                     }
@@ -570,6 +655,10 @@ fun HistoryScreen(
                                 onEditClick = {
                                     contextMenuItemId = null
                                     itemToEdit = item
+                                },
+                                onUndoClick = {
+                                    contextMenuItemId = null
+                                    onUndoItem(item.id)
                                 },
                                 onFindAllClick = {
                                     contextMenuItemId = null
@@ -720,6 +809,18 @@ fun HistoryScreen(
                 showDateFilterSheet = false
             },
             onDismiss = { showDateFilterSheet = false }
+        )
+    }
+
+    if (showCategoryFilterSheet) {
+        HistoryCategoryFilterSheet(
+            options = categoryOptions,
+            selectedCategoryUid = selectedCategoryUid,
+            onSelect = { uid ->
+                selectedCategoryUid = uid
+                showCategoryFilterSheet = false
+            },
+            onDismiss = { showCategoryFilterSheet = false }
         )
     }
 
@@ -1023,7 +1124,7 @@ private fun HistoryPaymentFilterSheet(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = stringResource(R.string.history_filter_payment_all),
+                        text = stringResource(R.string.history_filter_payment_option_all),
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = if (selectedKey == null) FontWeight.SemiBold else FontWeight.Medium
                     )
@@ -1103,6 +1204,123 @@ private fun HistoryPaymentFilterSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HistoryCategoryFilterSheet(
+    options: List<HistoryCategoryOption>,
+    selectedCategoryUid: String?,
+    onSelect: (String?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    PayPingModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.history_filter_category_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            Surface(
+                onClick = { onSelect(null) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (selectedCategoryUid == null) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.history_filter_category_option_all),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (selectedCategoryUid == null) FontWeight.SemiBold else FontWeight.Medium
+                    )
+                    if (selectedCategoryUid == null) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(options, key = { it.category.uid }) { option ->
+                    val isSelected = selectedCategoryUid == option.category.uid
+                    Surface(
+                        onClick = { onSelect(option.category.uid) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CategoryBadgeAvatar(
+                                iconKey = option.category.iconKey,
+                                colorArgb = option.category.colorArgb,
+                                size = 34.dp
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = option.category.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(100.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest
+                            ) {
+                                Text(
+                                    text = option.count.toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                            if (isSelected) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun HistoryCard(
@@ -1116,6 +1334,7 @@ private fun HistoryCard(
     onCardLongClick: () -> Unit,
     onDismissMenu: () -> Unit,
     onEditClick: () -> Unit,
+    onUndoClick: () -> Unit,
     onFindAllClick: () -> Unit,
     onSelectClick: () -> Unit,
     onDeleteClick: () -> Unit
@@ -1331,6 +1550,13 @@ private fun HistoryCard(
                     Icon(imageVector = Icons.Rounded.Edit, contentDescription = null)
                 },
                 onClick = onEditClick
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.history_action_undo)) },
+                leadingIcon = {
+                    Icon(imageVector = Icons.Rounded.Undo, contentDescription = null)
+                },
+                onClick = onUndoClick
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.history_action_find_all)) },

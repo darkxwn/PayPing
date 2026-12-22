@@ -68,6 +68,8 @@ import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.CurrencyOption
 import com.darkxwn.payping.ui.components.CurrencyPickerSheet
+import com.darkxwn.payping.ui.components.PayPingDropdownCapsule
+import com.darkxwn.payping.ui.components.PayPingDropdownOption
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -149,77 +151,50 @@ fun SettingsScreen(
                 )
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(role = Role.DropdownList) {
-                                    languageMenuExpanded = true
-                                }
-                                .padding(horizontal = 16.dp, vertical = 15.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Language,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Text(
-                                text = stringResource(R.string.settings_language),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Box {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = selectedLanguageShortLabel,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(
-                                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-
-                                DropdownMenu(
-                                    expanded = languageMenuExpanded,
-                                    onDismissRequest = { languageMenuExpanded = false }
-                                ) {
-                                    val languageChoices = listOf(
-                                        AppLanguage.SYSTEM to stringResource(R.string.language_system_option, systemLanguageName),
-                                        AppLanguage.RU to stringResource(R.string.language_ru),
-                                        AppLanguage.EN to stringResource(R.string.language_en)
-                                    )
-                                    languageChoices.forEach { (option, label) ->
-                                        DropdownMenuItem(
-                                            text = { Text(label) },
-                                            trailingIcon = if (settings.language == option) {
-                                                {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Check,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
-                                            onClick = {
-                                                languageMenuExpanded = false
-                                                onLanguageChange(option)
-                                            }
-                                        )
-                                    }
-                                }
+                    val languageChoices = listOf(
+                        PayPingDropdownOption(
+                            value = AppLanguage.SYSTEM,
+                            label = selectedLanguageShortLabel,
+                            menuLabel = stringResource(R.string.language_system_option, systemLanguageName)
+                        ),
+                        PayPingDropdownOption(
+                            value = AppLanguage.RU,
+                            label = stringResource(R.string.language_ru)
+                        ),
+                        PayPingDropdownOption(
+                            value = AppLanguage.EN,
+                            label = stringResource(R.string.language_en)
+                        )
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.DropdownList) {
+                                languageMenuExpanded = true
                             }
-                        }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Language,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Text(
+                            text = stringResource(R.string.settings_language),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        PayPingDropdownCapsule(
+                            options = languageChoices,
+                            selected = settings.language,
+                            onSelect = onLanguageChange,
+                            expanded = languageMenuExpanded,
+                            onExpandedChange = { languageMenuExpanded = it }
+                        )
                     }
 
                     HorizontalDivider(

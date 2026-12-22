@@ -79,6 +79,8 @@ import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.update.AppVersion
 import com.darkxwn.payping.ui.UpdateUiState
+import com.darkxwn.payping.ui.components.PayPingDropdownCapsule
+import com.darkxwn.payping.ui.components.PayPingDropdownOption
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import java.util.Locale
 
@@ -667,70 +669,31 @@ private fun AboutUpdateCard(
                                 }
 
                                 if (updateState.availableReleases.size > 1) {
-                                    Box {
-                                        Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(50))
-                                                .clickable(
-                                                    enabled = !updateState.isDownloading,
-                                                    role = Role.DropdownList
-                                                ) {
-                                                    versionMenuExpanded = true
-                                                }
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.update_version_label),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                                Spacer(modifier = Modifier.width(2.dp))
-                                                Icon(
-                                                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onSurface,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
-                                        }
-
-                                        DropdownMenu(
-                                            expanded = versionMenuExpanded,
-                                            onDismissRequest = { versionMenuExpanded = false }
-                                        ) {
-                                            updateState.availableReleases.forEach { release ->
-                                                val label = if (release.isPreRelease) {
-                                                    "${release.tagName} (${stringResource(R.string.update_prerelease_badge)})"
+                                    val prereleaseLabel = stringResource(R.string.update_prerelease_badge)
+                                    val versionOptions = remember(updateState.availableReleases, prereleaseLabel) {
+                                        updateState.availableReleases.map { release ->
+                                            PayPingDropdownOption(
+                                                value = release.tagName,
+                                                label = release.tagName,
+                                                menuLabel = if (release.isPreRelease) {
+                                                    "${release.tagName} ($prereleaseLabel)"
                                                 } else {
                                                     release.tagName
                                                 }
-                                                DropdownMenuItem(
-                                                    text = { Text(label) },
-                                                    trailingIcon = if (release.tagName == selected.tagName) {
-                                                        {
-                                                            Icon(
-                                                                imageVector = Icons.Rounded.Check,
-                                                                contentDescription = null,
-                                                                tint = MaterialTheme.colorScheme.primary,
-                                                                modifier = Modifier.size(18.dp)
-                                                            )
-                                                        }
-                                                    } else {
-                                                        null
-                                                    },
-                                                    onClick = {
-                                                        versionMenuExpanded = false
-                                                        onSelectRelease(release.tagName)
-                                                    }
-                                                )
-                                            }
+                                            )
                                         }
                                     }
+                                    PayPingDropdownCapsule(
+                                        options = versionOptions,
+                                        selected = selected.tagName,
+                                        onSelect = onSelectRelease,
+                                        expanded = versionMenuExpanded,
+                                        onExpandedChange = { versionMenuExpanded = it },
+                                        enabled = !updateState.isDownloading,
+                                        labelOverride = stringResource(R.string.update_version_label),
+                                        capsuleColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                                        compact = true
+                                    )
                                 }
                             }
 

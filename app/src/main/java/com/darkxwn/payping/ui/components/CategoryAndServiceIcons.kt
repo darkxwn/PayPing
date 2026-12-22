@@ -7,45 +7,69 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.CellTower
 import androidx.compose.material.icons.rounded.Checkroom
 import androidx.compose.material.icons.rounded.ChildCare
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.DevicesOther
+import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.LocalCafe
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.LocalGroceryStore
 import androidx.compose.material.icons.rounded.LocalParking
 import androidx.compose.material.icons.rounded.LocalPharmacy
 import androidx.compose.material.icons.rounded.LocalShipping
+import androidx.compose.material.icons.rounded.LocalTaxi
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PedalBike
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.SimCard
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Train
 import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.VolunteerActivism
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Work
@@ -72,9 +96,20 @@ fun categoryIconFor(iconKey: String): ImageVector = when (iconKey) {
     "home" -> Icons.Rounded.Home
     "taxes" -> Icons.Rounded.AccountBalance
     "telecom" -> Icons.Rounded.Wifi
+    "phone" -> Icons.Rounded.Smartphone
+    "signal" -> Icons.Rounded.CellTower
+    "sim" -> Icons.Rounded.SimCard
+    "router" -> Icons.Rounded.Router
+    "call" -> Icons.Rounded.Call
     "credits" -> Icons.Rounded.CreditCard
+    "wallet" -> Icons.Rounded.AccountBalanceWallet
+    "receipt" -> Icons.Rounded.ReceiptLong
     "rent" -> Icons.Rounded.Apartment
     "transport" -> Icons.Rounded.DirectionsCar
+    "bus" -> Icons.Rounded.DirectionsBus
+    "train" -> Icons.Rounded.Train
+    "taxi" -> Icons.Rounded.LocalTaxi
+    "bike" -> Icons.Rounded.PedalBike
     "education" -> Icons.Rounded.School
     "shopping" -> Icons.Rounded.ShoppingBag
     "health" -> Icons.Rounded.MedicalServices
@@ -87,12 +122,18 @@ fun categoryIconFor(iconKey: String): ImageVector = when (iconKey) {
     "cafe" -> Icons.Rounded.LocalCafe
     "groceries" -> Icons.Rounded.LocalGroceryStore
     "music" -> Icons.Rounded.MusicNote
+    "headphones" -> Icons.Rounded.Headphones
     "video" -> Icons.Rounded.LiveTv
+    "tv" -> Icons.Rounded.Tv
     "cloud" -> Icons.Rounded.Cloud
+    "server" -> Icons.Rounded.Dns
+    "vpn" -> Icons.Rounded.VpnKey
     "software" -> Icons.Rounded.Terminal
     "books" -> Icons.Rounded.MenuBook
     "water" -> Icons.Rounded.WaterDrop
     "electricity" -> Icons.Rounded.Bolt
+    "gas" -> Icons.Rounded.LocalFireDepartment
+    "cleaning" -> Icons.Rounded.CleaningServices
     "repair" -> Icons.Rounded.Build
     "fuel" -> Icons.Rounded.LocalGasStation
     "pharmacy" -> Icons.Rounded.LocalPharmacy
@@ -101,6 +142,7 @@ fun categoryIconFor(iconKey: String): ImageVector = when (iconKey) {
     "clothes" -> Icons.Rounded.Checkroom
     "gift" -> Icons.Rounded.CardGiftcard
     "charity" -> Icons.Rounded.Favorite
+    "heart" -> Icons.Rounded.VolunteerActivism
     "savings" -> Icons.Rounded.Savings
     "insurance" -> Icons.Rounded.Security
     "investments" -> Icons.Rounded.TrendingUp
@@ -109,6 +151,12 @@ fun categoryIconFor(iconKey: String): ImageVector = when (iconKey) {
     "photo" -> Icons.Rounded.PhotoCamera
     "ticket" -> Icons.Rounded.ConfirmationNumber
     "design" -> Icons.Rounded.Palette
+    "language" -> Icons.Rounded.Language
+    "mail" -> Icons.Rounded.Mail
+    "calendar" -> Icons.Rounded.Event
+    "lock" -> Icons.Rounded.Lock
+    "smart_home" -> Icons.Rounded.DevicesOther
+    "star" -> Icons.Rounded.Star
     else -> Icons.Rounded.Category
 }
 

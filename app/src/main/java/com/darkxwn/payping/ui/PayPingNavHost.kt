@@ -2,8 +2,11 @@ package com.darkxwn.payping.ui
 
 import android.Manifest
 import android.content.Intent
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -62,6 +65,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -94,6 +98,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
@@ -106,6 +113,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.darkxwn.payping.R
+import com.darkxwn.payping.data.repository.UndoPaymentResult
 import com.darkxwn.payping.domain.model.AnimationSpeedRange
 import com.darkxwn.payping.domain.model.BottomBarAnimationStyle
 import com.darkxwn.payping.domain.model.BottomBarStyle
@@ -275,6 +283,25 @@ fun PayPingAppScreen(
                         )
                     }
                 }
+                is UiFeedbackEvent.Snoozed -> {
+                    context.getString(
+                        R.string.snackbar_snoozed,
+                        event.result.title,
+                        formatLocalDate(event.result.newDueDate, settings.language)
+                    )
+                }
+                is UiFeedbackEvent.HistoryUndone -> when (val undone = event.result) {
+                    is UndoPaymentResult.Restored -> context.getString(
+                        R.string.snackbar_history_undone,
+                        undone.title,
+                        formatLocalDate(undone.restoredDueDate, settings.language)
+                    )
+                    is UndoPaymentResult.BlockedByNewerPayment -> context.getString(
+                        R.string.snackbar_history_undo_blocked,
+                        undone.title
+                    )
+                    UndoPaymentResult.NotFound -> context.getString(R.string.snackbar_import_error)
+                }
                 is UiFeedbackEvent.Archived -> {
                     context.getString(
                         if (event.archived) R.string.snackbar_archived else R.string.snackbar_unarchived,
@@ -327,6 +354,17 @@ fun PayPingAppScreen(
     val isFloatingBottomBar = settings.bottomBarStyle == BottomBarStyle.FLOATING
     // Liquid Glass never applies when the bottom bar is pinned.
     val bottomBarGlassLevel = if (isFloatingBottomBar) settings.liquidGlassLevel else LiquidGlassLevel.NONE
+    val systemAnimationsDisabled = rememberSystemAnimationsDisabled()
+    val effectiveScreenAnimStyle = if (systemAnimationsDisabled) {
+        ScreenAnimationStyle.NONE
+    } else {
+        settings.screenAnimationStyle
+    }
+    val effectiveBottomBarAnimStyle = if (systemAnimationsDisabled) {
+        BottomBarAnimationStyle.NONE
+    } else {
+        settings.bottomBarAnimationStyle
+    }
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val floatingClearance = if (isFloatingBottomBar) 84.dp + navBottomInset else 0.dp
 
@@ -358,7 +396,7 @@ fun PayPingAppScreen(
                             .hazeSource(state = hazeState)
                             .background(MaterialTheme.colorScheme.background)
                     ) {
-                        val screenAnimStyle = settings.screenAnimationStyle
+                        val screenAnimStyle = effectiveScreenAnimStyle
                         val animSpeed = AnimationSpeedRange.factor(settings.animationSpeedPercent)
                         NavHost(
                             navController = navController,
@@ -409,6 +447,9 @@ fun PayPingAppScreen(
                                     onMarkDoneClick = { id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit ->
                                         viewModel.markDone(id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit)
                                     },
+                                    onSnoozeClick = { id, newDueDate ->
+                                        viewModel.snoozeReminder(id, newDueDate)
+                                    },
                                     onUnarchiveClick = { id ->
                                         viewModel.setReminderArchived(id, archived = false)
                                     },
@@ -423,6 +464,7 @@ fun PayPingAppScreen(
                                     onEditItem = { id, amountMinor, paidAtEpochMillis ->
                                         viewModel.updateHistoryItem(id, amountMinor, paidAtEpochMillis)
                                     },
+                                    onUndoItem = { id -> viewModel.undoHistoryItem(id) },
                                     onDeleteItem = { id -> viewModel.deleteHistoryItem(id) },
                                     onDeleteItems = { ids -> viewModel.deleteHistoryItems(ids) },
                                     customCategories = uiState.customCategories,
@@ -508,6 +550,7 @@ fun PayPingAppScreen(
                                     onScreenAnimationStyleChange = { viewModel.setScreenAnimationStyle(it) },
                                     onBottomBarAnimationStyleChange = { viewModel.setBottomBarAnimationStyle(it) },
                                     onAnimationSpeedPercentChange = { viewModel.setAnimationSpeedPercent(it) },
+                                    systemAnimationsDisabled = systemAnimationsDisabled,
                                     onNavigateBack = { navController.popBackStack() }
                                 )
                             }
@@ -602,6 +645,9 @@ fun PayPingAppScreen(
                                     onMarkDoneClick = { id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit ->
                                         viewModel.markDone(id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit)
                                     },
+                                    onSnoozeClick = { id, newDueDate ->
+                                        viewModel.snoozeReminder(id, newDueDate)
+                                    },
                                     onNavigateBack = { navController.popBackStack() }
                                 )
                             }
@@ -686,13 +732,13 @@ fun PayPingAppScreen(
                 val animSpeed = AnimationSpeedRange.factor(settings.animationSpeedPercent)
                 AnimatedVisibility(
                     visible = showBottomBar && !isFloatingBottomBar,
-                    enter = bottomBarEnterTransition(settings.bottomBarAnimationStyle, animSpeed),
-                    exit = bottomBarExitTransition(settings.bottomBarAnimationStyle, animSpeed)
+                    enter = bottomBarEnterTransition(effectiveBottomBarAnimStyle, animSpeed),
+                    exit = bottomBarExitTransition(effectiveBottomBarAnimStyle, animSpeed)
                 ) {
                     PinnedNavigationBar(
                         tabs = tabs,
                         currentDestination = currentDestination,
-                        animationStyle = settings.bottomBarAnimationStyle,
+                        animationStyle = effectiveBottomBarAnimStyle,
                         speedFactor = animSpeed,
                         onSelectTab = navigateToTab
                     )
@@ -702,8 +748,8 @@ fun PayPingAppScreen(
             val floatingAnimSpeed = AnimationSpeedRange.factor(settings.animationSpeedPercent)
             AnimatedVisibility(
                 visible = showBottomBar && isFloatingBottomBar,
-                enter = bottomBarEnterTransition(settings.bottomBarAnimationStyle, floatingAnimSpeed),
-                exit = bottomBarExitTransition(settings.bottomBarAnimationStyle, floatingAnimSpeed),
+                enter = bottomBarEnterTransition(effectiveBottomBarAnimStyle, floatingAnimSpeed),
+                exit = bottomBarExitTransition(effectiveBottomBarAnimStyle, floatingAnimSpeed),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
@@ -713,7 +759,7 @@ fun PayPingAppScreen(
                     tabs = tabs,
                     currentDestination = currentDestination,
                     liquidGlassLevel = bottomBarGlassLevel,
-                    animationStyle = settings.bottomBarAnimationStyle,
+                    animationStyle = effectiveBottomBarAnimStyle,
                     speedFactor = floatingAnimSpeed,
                     hazeState = hazeState,
                     onSelectTab = navigateToTab
@@ -721,6 +767,48 @@ fun PayPingAppScreen(
             }
         }
     }
+}
+
+@Composable
+private fun rememberSystemAnimationsDisabled(): Boolean {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    fun readDisabled(): Boolean = runCatching {
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) <= 0f
+    }.getOrDefault(false)
+
+    var disabled by remember(context) { mutableStateOf(readDisabled()) }
+
+    DisposableEffect(context, lifecycleOwner) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                disabled = readDisabled()
+            }
+        }
+        val uri = Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.registerContentObserver(uri, false, observer)
+            }
+        }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                disabled = readDisabled()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        onDispose {
+            runCatching { context.contentResolver.unregisterContentObserver(observer) }
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+        }
+    }
+
+    return disabled
 }
 
 private fun scaledDuration(baseMs: Int, speedFactor: Float): Int =

@@ -48,6 +48,9 @@ interface PaymentReminderDao {
     @Query("SELECT * FROM payment_reminders WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): PaymentReminderEntity?
 
+    @Query("SELECT * FROM payment_reminders WHERE uid = :uid LIMIT 1")
+    suspend fun getByUid(uid: String): PaymentReminderEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: PaymentReminderEntity): Long
 
@@ -74,6 +77,9 @@ interface PaymentHistoryDao {
 
     @Query("SELECT * FROM payment_history ORDER BY paidAtEpochMillis DESC, id DESC")
     suspend fun getAll(): List<PaymentHistoryEntity>
+
+    @Query("SELECT * FROM payment_history WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): PaymentHistoryEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: PaymentHistoryEntity): Long

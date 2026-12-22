@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Snooze
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,8 +43,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -83,6 +86,7 @@ import com.darkxwn.payping.ui.components.CircularGlassIconButton
 import com.darkxwn.payping.ui.components.ConfirmDonePaymentDialog
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
+import com.darkxwn.payping.ui.components.SnoozePaymentSheet
 import com.darkxwn.payping.ui.components.formatLocalDate
 import com.darkxwn.payping.ui.components.legibleCategoryAccentColor
 import com.darkxwn.payping.ui.components.paymentTypeLabel
@@ -110,6 +114,7 @@ fun ReminderDetailScreen(
     onCreateCopyClick: (Long) -> Unit = {},
     onToggleArchiveClick: (Long, Boolean) -> Unit = { _, _ -> },
     onMarkDoneClick: (Long, Long?, Int?, PeriodUnit?) -> Unit,
+    onSnoozeClick: (Long, LocalDate) -> Unit = { _, _ -> },
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -117,6 +122,7 @@ fun ReminderDetailScreen(
     var loadedFallback by remember(reminderId) { mutableStateOf<PaymentReminder?>(null) }
     var isLoading by remember(reminderId) { mutableStateOf(liveReminder == null) }
     var showVariableDoneDialog by remember { mutableStateOf(false) }
+    var showSnoozeSheet by remember { mutableStateOf(false) }
     var isConfirmingDone by remember { mutableStateOf(false) }
 
     LaunchedEffect(isConfirmingDone) {
@@ -223,46 +229,69 @@ fun ReminderDetailScreen(
                     },
                     label = "detailDoneContent"
                 )
-                Button(
-                    onClick = {
-                        if (isConfirmingDone) {
-                            isConfirmingDone = false
-                            if (reminder.isVariableAmount || reminder.recurrence == RecurrenceType.PERIOD) {
-                                showVariableDoneDialog = true
-                            } else {
-                                onMarkDoneClick(reminder.id, null, null, null)
-                                onNavigateBack()
-                            }
-                        } else {
-                            isConfirmingDone = true
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = doneContainerColor,
-                        contentColor = doneContentColor
-                    ),
-                    border = if (isConfirmingDone) {
-                        null
-                    } else {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(
-                            if (isConfirmingDone) R.string.detail_confirm_done_prompt
-                            else R.string.action_mark_done
+                    Button(
+                        onClick = {
+                            if (isConfirmingDone) {
+                                isConfirmingDone = false
+                                if (reminder.isVariableAmount || reminder.recurrence == RecurrenceType.PERIOD) {
+                                    showVariableDoneDialog = true
+                                } else {
+                                    onMarkDoneClick(reminder.id, null, null, null)
+                                    onNavigateBack()
+                                }
+                            } else {
+                                isConfirmingDone = true
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = doneContainerColor,
+                            contentColor = doneContentColor
                         ),
-                        fontWeight = FontWeight.SemiBold
-                    )
+                        border = if (isConfirmingDone) {
+                            null
+                        } else {
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(
+                                if (isConfirmingDone) R.string.detail_confirm_done_prompt
+                                else R.string.action_mark_done
+                            ),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    FilledTonalIconButton(
+                        onClick = {
+                            isConfirmingDone = false
+                            showSnoozeSheet = true
+                        },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        modifier = Modifier.size(50.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Snooze,
+                            contentDescription = stringResource(R.string.action_snooze),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
         }
@@ -886,6 +915,18 @@ fun ReminderDetailScreen(
                 onMarkDoneClick(pendingVariable.id, amountMinor, periodCount, periodUnit)
                 onNavigateBack()
             }
+        )
+    }
+
+    if (showSnoozeSheet && reminder != null) {
+        SnoozePaymentSheet(
+            reminder = reminder,
+            language = language,
+            onSnoozeToDate = { targetDate ->
+                showSnoozeSheet = false
+                onSnoozeClick(reminder.id, targetDate)
+            },
+            onDismiss = { showSnoozeSheet = false }
         )
     }
 }

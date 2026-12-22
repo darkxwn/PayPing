@@ -1045,7 +1045,7 @@ fun ReminderEditScreen(
                                             capitalization = KeyboardCapitalization.Words,
                                             imeAction = ImeAction.Next
                                         ),
-                                        modifier = Modifier.weight(1.25f)
+                                        modifier = Modifier.weight(1f)
                                     )
                                     OutlinedTextField(
                                         value = shareRaw,
@@ -1080,7 +1080,7 @@ fun ReminderEditScreen(
                                             keyboardType = KeyboardType.Decimal,
                                             imeAction = ImeAction.Next
                                         ),
-                                        modifier = Modifier.weight(0.85f)
+                                        modifier = Modifier.width(104.dp)
                                     )
                                 }
                             }

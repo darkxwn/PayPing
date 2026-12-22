@@ -13,6 +13,8 @@ import com.darkxwn.payping.PayPingApp
 import com.darkxwn.payping.R
 import com.darkxwn.payping.data.repository.ImportSummary
 import com.darkxwn.payping.data.repository.MarkDoneResult
+import com.darkxwn.payping.data.repository.SnoozeResult
+import com.darkxwn.payping.data.repository.UndoPaymentResult
 import com.darkxwn.payping.data.update.AppUpdateManager
 import com.darkxwn.payping.domain.backup.ImportMode
 import com.darkxwn.payping.domain.logic.GroupedReminders
@@ -81,6 +83,8 @@ data class MainUiState(
 
 sealed interface UiFeedbackEvent {
     data class MarkedDone(val result: MarkDoneResult) : UiFeedbackEvent
+    data class Snoozed(val result: SnoozeResult) : UiFeedbackEvent
+    data class HistoryUndone(val result: UndoPaymentResult) : UiFeedbackEvent
     data class Archived(val title: String, val archived: Boolean) : UiFeedbackEvent
     data object ExportSuccess : UiFeedbackEvent
     data object ExportError : UiFeedbackEvent
@@ -296,6 +300,24 @@ class PayPingViewModel(
     fun deleteHistoryItems(ids: Set<Long>) {
         viewModelScope.launch {
             paymentRepository.deleteHistoryItems(ids)
+        }
+    }
+
+    fun snoozeReminder(id: Long, newDueDate: LocalDate) {
+        viewModelScope.launch {
+            val result = paymentRepository.snoozeReminder(id, newDueDate)
+            if (result != null) {
+                _events.emit(UiFeedbackEvent.Snoozed(result))
+            }
+        }
+    }
+
+    fun undoHistoryItem(historyId: Long) {
+        viewModelScope.launch {
+            val result = paymentRepository.undoHistoryPayment(historyId)
+            if (result != UndoPaymentResult.NotFound) {
+                _events.emit(UiFeedbackEvent.HistoryUndone(result))
+            }
         }
     }
 

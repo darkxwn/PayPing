@@ -63,6 +63,8 @@ import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.PaletteStyle
 import com.darkxwn.payping.domain.model.ScreenAnimationStyle
 import com.darkxwn.payping.ui.components.ColorPickerDialog
+import com.darkxwn.payping.ui.components.PayPingDropdownCapsule
+import com.darkxwn.payping.ui.components.PayPingDropdownOption
 import com.darkxwn.payping.ui.components.PayPingSegmentedControl
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import com.darkxwn.payping.ui.theme.fontFamilyFor
@@ -87,6 +89,7 @@ fun ThemeSettingsScreen(
     onScreenAnimationStyleChange: (ScreenAnimationStyle) -> Unit,
     onBottomBarAnimationStyleChange: (BottomBarAnimationStyle) -> Unit,
     onAnimationSpeedPercentChange: (Int) -> Unit,
+    systemAnimationsDisabled: Boolean = false,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -142,80 +145,35 @@ fun ThemeSettingsScreen(
                     if (supportsDynamicColor) {
                         var sourceMenuExpanded by remember { mutableStateOf(false) }
                         val sourceOptions = listOf(
-                            true to R.string.theme_color_source_wallpaper,
-                            false to R.string.theme_color_source_custom
-                        )
-                        val activeSourceLabel = stringResource(
-                            if (settings.useDynamicColor) {
-                                R.string.theme_color_source_wallpaper
-                            } else {
-                                R.string.theme_color_source_custom
-                            }
+                            PayPingDropdownOption(true, stringResource(R.string.theme_color_source_wallpaper)),
+                            PayPingDropdownOption(false, stringResource(R.string.theme_color_source_custom))
                         )
 
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(MaterialTheme.shapes.small)
-                                    .clickable(role = Role.DropdownList) {
-                                        sourceMenuExpanded = true
-                                    }
-                                    .padding(horizontal = 4.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.theme_color_source_label),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Box {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = activeSourceLabel,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Icon(
-                                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-
-                                    DropdownMenu(
-                                        expanded = sourceMenuExpanded,
-                                        onDismissRequest = { sourceMenuExpanded = false }
-                                    ) {
-                                        sourceOptions.forEach { (useWallpaper, labelRes) ->
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(labelRes)) },
-                                                trailingIcon = if (settings.useDynamicColor == useWallpaper) {
-                                                    {
-                                                        Icon(
-                                                            imageVector = Icons.Rounded.Check,
-                                                            contentDescription = null,
-                                                            tint = MaterialTheme.colorScheme.primary,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    }
-                                                } else {
-                                                    null
-                                                },
-                                                onClick = {
-                                                    sourceMenuExpanded = false
-                                                    onUseDynamicColorChange(useWallpaper)
-                                                }
-                                            )
-                                        }
-                                    }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable(role = Role.DropdownList) {
+                                    sourceMenuExpanded = true
                                 }
-                            }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.theme_color_source_label),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            PayPingDropdownCapsule(
+                                options = sourceOptions,
+                                selected = settings.useDynamicColor,
+                                onSelect = onUseDynamicColorChange,
+                                expanded = sourceMenuExpanded,
+                                onExpandedChange = { sourceMenuExpanded = it }
+                            )
                         }
 
                         HorizontalDivider(
@@ -264,82 +222,39 @@ fun ThemeSettingsScreen(
 
                     var paletteMenuExpanded by remember { mutableStateOf(false) }
                     val paletteOptions = listOf(
-                        PaletteStyle.VIBRANT to R.string.palette_style_vibrant,
-                        PaletteStyle.TINTED to R.string.palette_style_tinted,
-                        PaletteStyle.SOFT to R.string.palette_style_soft,
-                        PaletteStyle.MONOCHROME to R.string.palette_style_monochrome
-                    )
-                    val activePaletteLabel = stringResource(
-                        paletteOptions.first { it.first == settings.paletteStyle }.second
+                        PayPingDropdownOption(PaletteStyle.VIBRANT, stringResource(R.string.palette_style_vibrant)),
+                        PayPingDropdownOption(PaletteStyle.TINTED, stringResource(R.string.palette_style_tinted)),
+                        PayPingDropdownOption(PaletteStyle.SOFT, stringResource(R.string.palette_style_soft)),
+                        PayPingDropdownOption(PaletteStyle.MONOCHROME, stringResource(R.string.palette_style_monochrome))
                     )
 
-                    Box(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .alpha(if (manualColorEnabled) 1f else 0.38f)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.small)
-                                .clickable(enabled = manualColorEnabled, role = Role.DropdownList) {
-                                    paletteMenuExpanded = true
-                                }
-                                .padding(horizontal = 4.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.theme_palette_style_label),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Box {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = activePaletteLabel,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(
-                                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-
-                                DropdownMenu(
-                                    expanded = paletteMenuExpanded && manualColorEnabled,
-                                    onDismissRequest = { paletteMenuExpanded = false }
-                                ) {
-                                    paletteOptions.forEach { (style, labelRes) ->
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(labelRes)) },
-                                            trailingIcon = if (settings.paletteStyle == style) {
-                                                {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Check,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
-                                            onClick = {
-                                                paletteMenuExpanded = false
-                                                onPaletteStyleChange(style)
-                                            }
-                                        )
-                                    }
-                                }
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(enabled = manualColorEnabled, role = Role.DropdownList) {
+                                paletteMenuExpanded = true
                             }
-                        }
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.theme_palette_style_label),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        PayPingDropdownCapsule(
+                            options = paletteOptions,
+                            selected = settings.paletteStyle,
+                            onSelect = onPaletteStyleChange,
+                            expanded = paletteMenuExpanded && manualColorEnabled,
+                            onExpandedChange = { paletteMenuExpanded = it },
+                            enabled = manualColorEnabled
+                        )
                     }
                 }
             }
@@ -350,78 +265,41 @@ fun ThemeSettingsScreen(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             ) {
-                val activeFontLabel = when (settings.appFont) {
-                    AppFont.SYSTEM -> stringResource(R.string.font_system)
-                    AppFont.ROBOTO -> stringResource(R.string.font_roboto)
-                    AppFont.INTER -> stringResource(R.string.font_inter)
-                    AppFont.NUNITO_SANS -> stringResource(R.string.font_nunito_sans)
-                }
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(role = Role.DropdownList) {
-                                fontMenuExpanded = true
-                            }
-                            .padding(horizontal = 16.dp, vertical = 15.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.TextFields,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Text(
-                            text = activeFontLabel,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    DropdownMenu(
-                        expanded = fontMenuExpanded,
-                        onDismissRequest = { fontMenuExpanded = false }
-                    ) {
-                        val fontOptions = listOf(
-                            AppFont.SYSTEM to R.string.font_system,
-                            AppFont.ROBOTO to R.string.font_roboto,
-                            AppFont.INTER to R.string.font_inter,
-                            AppFont.NUNITO_SANS to R.string.font_nunito_sans
-                        )
-                        fontOptions.forEach { (option, labelRes) ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = stringResource(labelRes),
-                                        fontFamily = fontFamilyFor(option)
-                                    )
-                                },
-                                trailingIcon = if (settings.appFont == option) {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Check,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                                onClick = {
-                                    fontMenuExpanded = false
-                                    onAppFontChange(option)
-                                }
-                            )
+                val fontOptions = listOf(
+                    PayPingDropdownOption(AppFont.SYSTEM, stringResource(R.string.font_system), fontFamily = fontFamilyFor(AppFont.SYSTEM)),
+                    PayPingDropdownOption(AppFont.ROBOTO, stringResource(R.string.font_roboto), fontFamily = fontFamilyFor(AppFont.ROBOTO)),
+                    PayPingDropdownOption(AppFont.INTER, stringResource(R.string.font_inter), fontFamily = fontFamilyFor(AppFont.INTER)),
+                    PayPingDropdownOption(AppFont.NUNITO_SANS, stringResource(R.string.font_nunito_sans), fontFamily = fontFamilyFor(AppFont.NUNITO_SANS))
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.DropdownList) {
+                            fontMenuExpanded = true
                         }
-                    }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.TextFields,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Text(
+                        text = stringResource(R.string.theme_section_font),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    PayPingDropdownCapsule(
+                        options = fontOptions,
+                        selected = settings.appFont,
+                        onSelect = onAppFontChange,
+                        expanded = fontMenuExpanded,
+                        onExpandedChange = { fontMenuExpanded = it }
+                    )
                 }
             }
 
@@ -554,6 +432,8 @@ fun ThemeSettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    val effectiveScreenAnim = if (systemAnimationsDisabled) ScreenAnimationStyle.NONE else settings.screenAnimationStyle
+                    val effectiveBottomBarAnim = if (systemAnimationsDisabled) BottomBarAnimationStyle.NONE else settings.bottomBarAnimationStyle
                     val screenAnimOptions = listOf(
                         ScreenAnimationStyle.NONE to R.string.screen_anim_none,
                         ScreenAnimationStyle.SLIDE to R.string.screen_anim_slide,
@@ -563,7 +443,8 @@ fun ThemeSettingsScreen(
                     ThemeDropdownRow(
                         label = stringResource(R.string.theme_screen_animation_label),
                         options = screenAnimOptions.map { (style, res) -> style to stringResource(res) },
-                        selected = settings.screenAnimationStyle,
+                        selected = effectiveScreenAnim,
+                        enabled = !systemAnimationsDisabled,
                         onSelect = onScreenAnimationStyleChange
                     )
 
@@ -580,7 +461,8 @@ fun ThemeSettingsScreen(
                     ThemeDropdownRow(
                         label = stringResource(R.string.theme_bottom_bar_animation_label),
                         options = bottomBarAnimOptions.map { (style, res) -> style to stringResource(res) },
-                        selected = settings.bottomBarAnimationStyle,
+                        selected = effectiveBottomBarAnim,
+                        enabled = !systemAnimationsDisabled,
                         onSelect = onBottomBarAnimationStyleChange
                     )
 
@@ -588,8 +470,10 @@ fun ThemeSettingsScreen(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                     )
 
-                    val speedEnabled = settings.screenAnimationStyle != ScreenAnimationStyle.NONE ||
-                        settings.bottomBarAnimationStyle != BottomBarAnimationStyle.NONE
+                    val speedEnabled = !systemAnimationsDisabled && (
+                        settings.screenAnimationStyle != ScreenAnimationStyle.NONE ||
+                            settings.bottomBarAnimationStyle != BottomBarAnimationStyle.NONE
+                        )
                     val minSpeed = AnimationSpeedRange.MIN_PERCENT.toFloat()
                     val maxSpeed = AnimationSpeedRange.MAX_PERCENT.toFloat()
                     val speedStep = AnimationSpeedRange.STEP_PERCENT
@@ -667,6 +551,14 @@ fun ThemeSettingsScreen(
                             )
                         }
                     }
+                    if (systemAnimationsDisabled) {
+                        Text(
+                            text = stringResource(R.string.theme_animation_system_disabled_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
+                    }
                 }
             }
 
@@ -701,72 +593,39 @@ private fun <T> ThemeDropdownRow(
     label: String,
     options: List<Pair<T, String>>,
     selected: T,
-    onSelect: (T) -> Unit
+    onSelect: (T) -> Unit,
+    enabled: Boolean = true
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val activeLabel = options.firstOrNull { it.first == selected }?.second.orEmpty()
+    val dropdownOptions = remember(options) {
+        options.map { (value, optionLabel) -> PayPingDropdownOption(value, optionLabel) }
+    }
 
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.small)
-                .clickable(role = Role.DropdownList) { expanded = true }
-                .padding(horizontal = 4.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Box {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = activeLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                DropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false }
-                ) {
-                    options.forEach { (option, optionLabel) ->
-                        DropdownMenuItem(
-                            text = { Text(optionLabel) },
-                            trailingIcon = if (selected == option) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                            onClick = {
-                                expanded = false
-                                onSelect(option)
-                            }
-                        )
-                    }
-                }
-            }
-        }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.42f)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(enabled = enabled, role = Role.DropdownList) { expanded = true }
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        PayPingDropdownCapsule(
+            options = dropdownOptions,
+            selected = selected,
+            onSelect = onSelect,
+            expanded = expanded && enabled,
+            onExpandedChange = { expanded = it },
+            enabled = enabled
+        )
     }
 }
 

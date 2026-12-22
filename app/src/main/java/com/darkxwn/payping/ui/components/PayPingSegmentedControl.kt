@@ -1,9 +1,10 @@
 package com.darkxwn.payping.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -48,13 +49,14 @@ fun <T> PayPingSegmentedControl(
     val animatedIndex by animateFloatAsState(
         targetValue = targetIndex.toFloat(),
         animationSpec = spring(
-            stiffness = Spring.StiffnessMedium,
-            dampingRatio = 0.85f
+            stiffness = 380f,
+            dampingRatio = 0.88f
         ),
         label = "segmentedPillIndex"
     )
     val pillAlpha by animateFloatAsState(
         targetValue = if (hasSelection) 1f else 0f,
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
         label = "segmentedPillAlpha"
     )
     val outerShape = RoundedCornerShape(100.dp)
@@ -96,6 +98,7 @@ fun <T> PayPingSegmentedControl(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
                     label = "segmentedTextColor"
                 )
 

@@ -20,6 +20,7 @@ import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
+import com.darkxwn.payping.domain.model.ReminderConstants
 import com.darkxwn.payping.domain.model.SubscriptionForm
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -30,6 +31,17 @@ data class MarkDoneResult(
     val title: String,
     val advancedToDate: LocalDate?
 )
+
+data class SnoozeResult(
+    val title: String,
+    val newDueDate: LocalDate
+)
+
+sealed interface UndoPaymentResult {
+    data class Restored(val title: String, val restoredDueDate: LocalDate) : UndoPaymentResult
+    data class BlockedByNewerPayment(val title: String) : UndoPaymentResult
+    data object NotFound : UndoPaymentResult
+}
 
 data class ImportSummary(
     val importedRemindersCount: Int,
@@ -302,6 +314,140 @@ class PaymentRepository(
     suspend fun deleteHistoryItems(ids: Set<Long>) {
         if (ids.isEmpty()) return
         historyDao.deleteByIds(ids.toList())
+    }
+
+    suspend fun snoozeReminder(id: Long, newDueDate: LocalDate): SnoozeResult? {
+        var oldRemindDays: List<Int> = emptyList()
+        var updatedReminder: PaymentReminder? = null
+        database.withTransaction {
+            val entity = reminderDao.getById(id) ?: return@withTransaction
+            val domain = entity.toDomain()
+            oldRemindDays = domain.remindDaysBefore
+            val updated = domain.copy(
+                dueDate = newDueDate,
+                updatedAtEpochMillis = System.currentTimeMillis()
+            )
+            reminderDao.update(updated.toEntity())
+            updatedReminder = updated
+        }
+        val finalReminder = updatedReminder ?: return null
+        alarmScheduler.cancelReminder(finalReminder.id, oldRemindDays)
+        if (!finalReminder.isArchived) {
+            alarmScheduler.scheduleReminder(finalReminder)
+        }
+        return SnoozeResult(
+            title = finalReminder.title,
+            newDueDate = newDueDate
+        )
+    }
+
+    suspend fun undoHistoryPayment(historyId: Long): UndoPaymentResult {
+        val now = System.currentTimeMillis()
+        val settings = settingsRepository.getCurrentSettings()
+        var outcome: UndoPaymentResult = UndoPaymentResult.NotFound
+        var restoredReminderToSchedule: PaymentReminder? = null
+        var previousRemindDaysToCancel: Pair<Long, List<Int>>? = null
+
+        database.withTransaction {
+            val historyEntity = historyDao.getById(historyId) ?: return@withTransaction
+            val item = historyEntity.toDomain()
+            val allHistory = historyDao.getAll().map { it.toDomain() }
+
+            val samePaymentHistory = allHistory.filter { other ->
+                other.id != item.id && when {
+                    !item.reminderUid.isNullOrBlank() && !other.reminderUid.isNullOrBlank() ->
+                        other.reminderUid == item.reminderUid
+                    item.reminderId != null && other.reminderId != null ->
+                        other.reminderId == item.reminderId
+                    else -> false
+                }
+            }
+
+            val hasNewerPayment = samePaymentHistory.any { other ->
+                other.paidAtEpochMillis > item.paidAtEpochMillis ||
+                    (other.paidAtEpochMillis == item.paidAtEpochMillis && other.id > item.id) ||
+                    other.dueDate.isAfter(item.dueDate)
+            }
+            if (hasNewerPayment) {
+                outcome = UndoPaymentResult.BlockedByNewerPayment(item.title)
+                return@withTransaction
+            }
+
+            val restoredDueDate = item.previousDueDate ?: item.dueDate
+            val existingEntity = item.reminderUid?.takeIf { it.isNotBlank() }?.let { reminderDao.getByUid(it) }
+                ?: item.reminderId?.let { reminderDao.getById(it) }
+
+            val finalReminder = if (existingEntity != null) {
+                val existing = existingEntity.toDomain()
+                previousRemindDaysToCancel = existing.id to existing.remindDaysBefore
+                val restoredInstallmentPaid = if (
+                    existing.paymentType == PaymentType.INSTALLMENT && existing.installmentPaid != null
+                ) {
+                    (existing.installmentPaid - 1).coerceAtLeast(0)
+                } else {
+                    existing.installmentPaid
+                }
+                val updated = existing.copy(
+                    dueDate = restoredDueDate,
+                    installmentPaid = restoredInstallmentPaid,
+                    isArchived = false,
+                    updatedAtEpochMillis = now
+                )
+                reminderDao.update(updated.toEntity())
+                updated
+            } else {
+                val recreatedInstallmentPaid = if (item.paymentType == PaymentType.INSTALLMENT) {
+                    item.installmentPaid?.let { (it - 1).coerceAtLeast(0) } ?: 0
+                } else {
+                    null
+                }
+                val recreated = PaymentReminder(
+                    id = 0L,
+                    uid = item.reminderUid?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString(),
+                    title = item.title,
+                    amountMinor = item.amountMinor,
+                    currencyCode = item.currencyCode,
+                    dueDate = restoredDueDate,
+                    notifyHour = settings.defaultNotifyHour,
+                    notifyMinute = settings.defaultNotifyMinute,
+                    recurrence = item.recurrence,
+                    recurrenceIntervalCount = item.recurrenceIntervalCount,
+                    recurrenceIntervalUnit = item.recurrenceIntervalUnit,
+                    remindDaysBefore = ReminderConstants.DEFAULT_REMIND_DAYS,
+                    note = item.note,
+                    paymentType = item.paymentType,
+                    categoryUid = item.categoryUid,
+                    badgeIconKey = item.badgeIconKey,
+                    badgeText = item.badgeText,
+                    badgeColorArgb = item.badgeColorArgb,
+                    isArchived = false,
+                    installmentPaid = recreatedInstallmentPaid,
+                    installmentTotal = item.installmentTotal,
+                    subscriptionForm = item.subscriptionForm,
+                    familyMemberCount = item.familyMemberCount,
+                    familySplitMode = item.familySplitMode,
+                    familyMembers = item.familyMembers,
+                    anchorDayOfMonth = restoredDueDate.dayOfMonth,
+                    createdAtEpochMillis = now,
+                    updatedAtEpochMillis = now
+                )
+                val insertedId = reminderDao.insert(recreated.toEntity())
+                recreated.copy(id = insertedId)
+            }
+
+            historyDao.deleteById(item.id)
+            restoredReminderToSchedule = finalReminder
+            outcome = UndoPaymentResult.Restored(
+                title = finalReminder.title,
+                restoredDueDate = restoredDueDate
+            )
+        }
+
+        previousRemindDaysToCancel?.let { (oldId, oldDays) ->
+            alarmScheduler.cancelReminder(oldId, oldDays)
+        }
+        restoredReminderToSchedule?.let { alarmScheduler.scheduleReminder(it) }
+        return outcome
     }
 
     suspend fun clearHistory() {
