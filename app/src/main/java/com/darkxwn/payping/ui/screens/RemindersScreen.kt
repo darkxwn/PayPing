@@ -138,11 +138,15 @@ fun RemindersScreen(
     }
 
     fun handleDoneTap(reminder: PaymentReminder) {
-        confirmingDoneId = null
-        if (reminder.isVariableAmount || reminder.recurrence == RecurrenceType.PERIOD) {
-            variableDoneReminder = reminder
+        if (confirmingDoneId == reminder.id) {
+            confirmingDoneId = null
+            if (reminder.isVariableAmount || reminder.recurrence == RecurrenceType.PERIOD) {
+                variableDoneReminder = reminder
+            } else {
+                onMarkDoneClick(reminder.id, null, null, null)
+            }
         } else {
-            simpleDoneReminder = reminder
+            confirmingDoneId = reminder.id
         }
     }
     Scaffold(
@@ -807,32 +811,66 @@ private fun ReminderCard(
                         )
                     }
                 } else {
+                    val leftBg by animateColorAsState(
+                        targetValue = if (isConfirmingDone) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        },
+                        label = "splitDoneLeftBg"
+                    )
+                    val leftFg by animateColorAsState(
+                        targetValue = if (isConfirmingDone) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        label = "splitDoneLeftFg"
+                    )
                     Surface(
                         shape = RoundedCornerShape(100.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
                         border = BorderStroke(
                             width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            color = if (isConfirmingDone) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            }
                         )
                     ) {
                         Row(
-                            modifier = Modifier.height(38.dp),
+                            modifier = Modifier
+                                .height(38.dp)
+                                .animateContentSize(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
+                            Row(
                                 modifier = Modifier
-                                    .width(46.dp)
                                     .height(38.dp)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-                                    .clickable(onClick = onDoneClick),
-                                contentAlignment = Alignment.Center
+                                    .background(leftBg)
+                                    .clickable(onClick = onDoneClick)
+                                    .padding(horizontal = if (isConfirmingDone) 12.dp else 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Check,
+                                    imageVector = if (isConfirmingDone) Icons.Rounded.DoneAll else Icons.Rounded.Check,
                                     contentDescription = stringResource(R.string.action_mark_done),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(19.dp)
+                                    tint = leftFg,
+                                    modifier = Modifier.size(18.dp)
                                 )
+                                if (isConfirmingDone) {
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = stringResource(R.string.action_mark_done),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = leftFg,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                             Box(
                                 modifier = Modifier
@@ -843,7 +881,7 @@ private fun ReminderCard(
                             if (onSnoozeClick != null) {
                                 Box(
                                     modifier = Modifier
-                                        .width(46.dp)
+                                        .width(44.dp)
                                         .height(38.dp)
                                         .clickable(onClick = onSnoozeClick),
                                     contentAlignment = Alignment.Center

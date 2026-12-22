@@ -183,12 +183,10 @@ fun HomeScreen(
             .sortedWith(compareBy<PaymentReminder>({ it.notifyHour }, { it.notifyMinute }, { it.title.lowercase() }))
             .groupBy { it.dueDate }
     }
-    val historyByDate = remember(uiState.history, zone) {
+    val historyByDate = remember(uiState.history) {
         uiState.history
             .sortedByDescending { it.paidAtEpochMillis }
-            .groupBy { item ->
-                Instant.ofEpochMilli(item.paidAtEpochMillis).atZone(zone).toLocalDate()
-            }
+            .groupBy { it.dueDate }
     }
     val selectedDayReminders = remember(remindersByDate, selectedDate) {
         remindersByDate[selectedDate].orEmpty()

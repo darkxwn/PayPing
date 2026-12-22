@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Link
@@ -262,7 +263,7 @@ fun ReminderDetailScreen(
                             .height(50.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Check,
+                            imageVector = if (isConfirmingDone) Icons.Rounded.DoneAll else Icons.Rounded.Check,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )

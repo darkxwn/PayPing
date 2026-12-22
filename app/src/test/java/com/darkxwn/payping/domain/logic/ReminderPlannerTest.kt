@@ -312,7 +312,7 @@ class ReminderPlannerTest {
                 amountMinor = 700_00,
                 currencyCode = "RUB",
                 dueDate = today.minusDays(3),
-                paidAtEpochMillis = paidMillis(today.minusDays(3))
+                paidAtEpochMillis = paidMillis(today)
             ),
             PaymentHistory(
                 id = 3,

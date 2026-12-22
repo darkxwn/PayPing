@@ -217,14 +217,12 @@ object ReminderPlanner {
         val startDate = pastPeriodStartDate(today, period)
         val filtered = history.mapNotNull { item ->
             if (item.amountMinor <= 0L) return@mapNotNull null
-            val paidDate = Instant.ofEpochMilli(item.paidAtEpochMillis)
-                .atZone(zoneId)
-                .toLocalDate()
-            if (paidDate.isBefore(startDate) || paidDate.isAfter(today)) {
+            val scheduledDate = item.dueDate
+            if (scheduledDate.isBefore(startDate) || scheduledDate.isAfter(today)) {
                 null
             } else {
                 ProjectedOccurrence(
-                    date = paidDate,
+                    date = scheduledDate,
                     amountMinor = item.amountMinor,
                     currencyCode = item.currencyCode,
                     categoryUid = item.categoryUid
