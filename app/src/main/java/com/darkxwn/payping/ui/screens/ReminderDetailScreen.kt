@@ -68,6 +68,8 @@ import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.logic.MoneyFormat
 import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.CategoryCatalog
+import com.darkxwn.payping.domain.model.FamilyShareCodec
+import com.darkxwn.payping.domain.model.FamilySplitMode
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentReminder
@@ -75,6 +77,7 @@ import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ServiceLinkUtils
+import com.darkxwn.payping.domain.model.SubscriptionForm
 import com.darkxwn.payping.ui.components.CategoryBadgeAvatar
 import com.darkxwn.payping.ui.components.CircularGlassIconButton
 import com.darkxwn.payping.ui.components.ConfirmDonePaymentDialog
@@ -88,6 +91,8 @@ import com.darkxwn.payping.ui.components.recurrenceLabel
 import com.darkxwn.payping.ui.components.remindDayChipLabel
 import com.darkxwn.payping.ui.components.resolveInstalledAppLabel
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
+import com.darkxwn.payping.ui.components.subscriptionFormLabel
+import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.util.Locale
@@ -447,6 +452,109 @@ fun ReminderDetailScreen(
                                             .height(6.dp)
                                             .clip(RoundedCornerShape(100.dp))
                                     )
+                                }
+                            }
+
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.field_subscription_form_label),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(100.dp),
+                                    color = if (reminder.subscriptionForm == SubscriptionForm.FAMILY) {
+                                        MaterialTheme.colorScheme.tertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                    }
+                                ) {
+                                    Text(
+                                        text = if (reminder.subscriptionForm == SubscriptionForm.FAMILY) {
+                                            stringResource(
+                                                R.string.subscription_form_family_badge,
+                                                reminder.familyMemberCount.coerceIn(2, 20)
+                                            )
+                                        } else {
+                                            subscriptionFormLabel(reminder.subscriptionForm)
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (reminder.subscriptionForm == SubscriptionForm.FAMILY) {
+                                            MaterialTheme.colorScheme.onTertiaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+
+                            if (reminder.subscriptionForm == SubscriptionForm.FAMILY && reminder.familyMembers.isNotEmpty()) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.family_participants_label),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        reminder.familyMembers.forEachIndexed { idx, member ->
+                                            val displayName = member.name.ifBlank {
+                                                if (idx == 0) stringResource(R.string.family_member_me)
+                                                else stringResource(R.string.family_member_default, idx + 1)
+                                            }
+                                            val shareText = if (reminder.familySplitMode == FamilySplitMode.PERCENT) {
+                                                val pctStr = FamilyShareCodec.formatPercent(member.sharePercent)
+                                                if (reminder.amountMinor > 0L) {
+                                                    val computed = (reminder.amountMinor * member.sharePercent / 100.0).roundToLong()
+                                                    "$pctStr · ${MoneyFormat.formatMinorAmount(computed, reminder.currencyCode)}"
+                                                } else {
+                                                    pctStr
+                                                }
+                                            } else {
+                                                MoneyFormat.formatMinorAmount(member.shareMinor, reminder.currencyCode)
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = displayName,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Medium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = shareText,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
 

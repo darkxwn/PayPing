@@ -94,6 +94,7 @@ import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ReminderConstants
 import com.darkxwn.payping.domain.model.ServiceBadgeCatalog
+import com.darkxwn.payping.domain.model.SubscriptionForm
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -965,6 +966,84 @@ fun PaymentTypePickerSheet(
                         ) {
                             Text(
                                 text = paymentTypeLabel(option),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(descRes),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        RadioButton(
+                            selected = selected,
+                            onClick = null
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SubscriptionFormPickerSheet(
+    selectedForm: SubscriptionForm,
+    onSelect: (SubscriptionForm) -> Unit,
+    onDismiss: () -> Unit
+) {
+    PayPingModalBottomSheet(
+        onDismissRequest = onDismiss
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.field_subscription_form_label),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            SubscriptionForm.entries.forEach { option ->
+                val selected = option == selectedForm
+                val descRes = when (option) {
+                    SubscriptionForm.PERSONAL -> R.string.subscription_form_personal_desc
+                    SubscriptionForm.FAMILY -> R.string.subscription_form_family_desc
+                }
+                Surface(
+                    onClick = {
+                        onSelect(option)
+                        onDismiss()
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                    border = if (selected) {
+                        BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                    } else null
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = subscriptionFormLabel(option),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface

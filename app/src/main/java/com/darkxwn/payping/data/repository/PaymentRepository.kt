@@ -13,12 +13,14 @@ import com.darkxwn.payping.domain.logic.RecurrenceCalculator
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.BuiltInCategory
 import com.darkxwn.payping.domain.model.CategoryCatalog
+import com.darkxwn.payping.domain.model.FamilyShareCodec
 import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
+import com.darkxwn.payping.domain.model.SubscriptionForm
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -229,6 +231,14 @@ class PaymentRepository(
                     badgeColorArgb = domain.badgeColorArgb,
                     installmentPaid = nextInstallmentPaid,
                     installmentTotal = if (isInstallment) totalInstallments else null,
+                    subscriptionForm = domain.subscriptionForm.name,
+                    familyMemberCount = domain.familyMemberCount.coerceIn(2, 20),
+                    familySplitMode = domain.familySplitMode.name,
+                    familyMembersJson = if (domain.subscriptionForm == SubscriptionForm.FAMILY) {
+                        FamilyShareCodec.encode(domain.familyMembers)
+                    } else {
+                        "[]"
+                    },
                     previousDueDateEpochDay = domain.dueDate.toEpochDay(),
                     nextDueDateAfterPaymentEpochDay = nextDueDate?.toEpochDay()
                 )

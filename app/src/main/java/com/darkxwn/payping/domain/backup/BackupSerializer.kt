@@ -6,10 +6,13 @@ import com.darkxwn.payping.domain.model.AppLockTimeout
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.AppThemeMode
 import com.darkxwn.payping.domain.model.BaseAccentColor
+import com.darkxwn.payping.domain.model.BottomBarAnimationStyle
 import com.darkxwn.payping.domain.model.BottomBarStyle
 import com.darkxwn.payping.domain.model.BuiltInCategory
 import com.darkxwn.payping.domain.model.CurrencyCatalog
 import com.darkxwn.payping.domain.model.CurrencyOption
+import com.darkxwn.payping.domain.model.FamilyShareMember
+import com.darkxwn.payping.domain.model.FamilySplitMode
 import com.darkxwn.payping.domain.model.FontScaleRange
 import com.darkxwn.payping.domain.model.HomeWidgetType
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
@@ -23,7 +26,9 @@ import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.QuietHoursBehavior
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ReminderConstants
+import com.darkxwn.payping.domain.model.ScreenAnimationStyle
 import com.darkxwn.payping.domain.model.ServiceLinkUtils
+import com.darkxwn.payping.domain.model.SubscriptionForm
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -58,6 +63,8 @@ data class BackupSettingsDto(
     val fontScalePercent: Int = 100,
     val bottomBarStyle: String? = null,
     val liquidGlassLevel: String? = null,
+    val screenAnimationStyle: String? = null,
+    val bottomBarAnimationStyle: String? = null,
     val defaultCurrencyCode: String? = null,
     val recentCurrencies: List<String> = emptyList(),
     val notificationDoneActionMode: String? = null,
@@ -74,7 +81,8 @@ data class BackupSettingsDto(
     val quietHoursEndMinute: Int = 0,
     val quietHoursBehavior: String? = null,
     val quietHoursOffsetMinutes: Int = 0,
-    val homeWidgetOrder: List<String> = emptyList()
+    val homeWidgetOrder: List<String> = emptyList(),
+    val homeHiddenWidgets: List<String> = emptyList()
 )
 
 @Serializable
@@ -112,6 +120,10 @@ data class BackupReminderDto(
     val recurrenceIntervalUnit: String? = null,
     val installmentPaid: Int? = null,
     val installmentTotal: Int? = null,
+    val subscriptionForm: String? = null,
+    val familyMemberCount: Int = 2,
+    val familySplitMode: String? = null,
+    val familyMembers: List<FamilyShareMember> = emptyList(),
     val anchorDayOfMonth: Int? = null,
     val createdAtEpochMillis: Long = 0L,
     val updatedAtEpochMillis: Long = 0L
@@ -138,6 +150,10 @@ data class BackupHistoryDto(
     val badgeColorArgb: Long = BaseAccentColor.DEFAULT_ARGB,
     val installmentPaid: Int? = null,
     val installmentTotal: Int? = null,
+    val subscriptionForm: String? = null,
+    val familyMemberCount: Int = 2,
+    val familySplitMode: String? = null,
+    val familyMembers: List<FamilyShareMember> = emptyList(),
     val previousDueDate: String? = null,
     val nextDueDateAfterPayment: String? = null,
     val rateToUsd: Double? = null
@@ -182,6 +198,8 @@ object BackupSerializer {
                 fontScalePercent = settings.fontScalePercent.coerceIn(FontScaleRange.MIN_PERCENT, FontScaleRange.MAX_PERCENT),
                 bottomBarStyle = settings.bottomBarStyle.name,
                 liquidGlassLevel = settings.liquidGlassLevel.name,
+                screenAnimationStyle = settings.screenAnimationStyle.name,
+                bottomBarAnimationStyle = settings.bottomBarAnimationStyle.name,
                 defaultCurrencyCode = settings.defaultCurrencyCode,
                 recentCurrencies = settings.recentCurrencies
                     .filter(CurrencyCatalog::isSupported)
@@ -201,7 +219,10 @@ object BackupSerializer {
                 quietHoursEndMinute = settings.quietHoursEndMinute.coerceIn(0, 59),
                 quietHoursBehavior = settings.quietHoursBehavior.name,
                 quietHoursOffsetMinutes = settings.quietHoursOffsetMinutes.coerceIn(0, 360),
-                homeWidgetOrder = HomeWidgetType.normalizeOrder(settings.homeWidgetOrder).map { it.name }
+                homeWidgetOrder = HomeWidgetType.normalizeOrder(settings.homeWidgetOrder).map { it.name },
+                homeHiddenWidgets = HomeWidgetType.DEFAULT_ORDER
+                    .filter { it in settings.homeHiddenWidgets }
+                    .map { it.name }
             ),
             categories = categories.filterNot { it.isBuiltIn }.map { category ->
                 BackupCategoryDto(
@@ -238,6 +259,14 @@ object BackupSerializer {
                     recurrenceIntervalUnit = reminder.recurrenceIntervalUnit.name,
                     installmentPaid = reminder.installmentPaid,
                     installmentTotal = reminder.installmentTotal,
+                    subscriptionForm = reminder.subscriptionForm.name,
+                    familyMemberCount = reminder.familyMemberCount.coerceIn(2, 20),
+                    familySplitMode = reminder.familySplitMode.name,
+                    familyMembers = if (reminder.subscriptionForm == SubscriptionForm.FAMILY) {
+                        reminder.familyMembers
+                    } else {
+                        emptyList()
+                    },
                     anchorDayOfMonth = reminder.anchorDayOfMonth,
                     createdAtEpochMillis = reminder.createdAtEpochMillis,
                     updatedAtEpochMillis = reminder.updatedAtEpochMillis
@@ -264,6 +293,14 @@ object BackupSerializer {
                     badgeColorArgb = BaseAccentColor.normalizeOpaqueArgb(item.badgeColorArgb),
                     installmentPaid = item.installmentPaid,
                     installmentTotal = item.installmentTotal,
+                    subscriptionForm = item.subscriptionForm.name,
+                    familyMemberCount = item.familyMemberCount.coerceIn(2, 20),
+                    familySplitMode = item.familySplitMode.name,
+                    familyMembers = if (item.subscriptionForm == SubscriptionForm.FAMILY) {
+                        item.familyMembers
+                    } else {
+                        emptyList()
+                    },
                     previousDueDate = item.previousDueDate?.toString(),
                     nextDueDateAfterPayment = item.nextDueDateAfterPayment?.toString(),
                     rateToUsd = item.rateToUsd
@@ -295,6 +332,8 @@ object BackupSerializer {
                 fontScalePercent = dto.fontScalePercent.coerceIn(FontScaleRange.MIN_PERCENT, FontScaleRange.MAX_PERCENT),
                 bottomBarStyle = enumValueOrNull<BottomBarStyle>(dto.bottomBarStyle) ?: BottomBarStyle.PINNED,
                 liquidGlassLevel = enumValueOrNull<LiquidGlassLevel>(dto.liquidGlassLevel) ?: LiquidGlassLevel.NONE,
+                screenAnimationStyle = enumValueOrNull<ScreenAnimationStyle>(dto.screenAnimationStyle) ?: ScreenAnimationStyle.SLIDE,
+                bottomBarAnimationStyle = enumValueOrNull<BottomBarAnimationStyle>(dto.bottomBarAnimationStyle) ?: BottomBarAnimationStyle.SLIDE,
                 defaultCurrencyCode = CurrencyOption.fromCode(dto.defaultCurrencyCode).code,
                 recentCurrencies = dto.recentCurrencies
                     .map { CurrencyOption.fromCode(it).code }
@@ -319,7 +358,10 @@ object BackupSerializer {
                 quietHoursOffsetMinutes = dto.quietHoursOffsetMinutes.coerceIn(0, 360),
                 homeWidgetOrder = HomeWidgetType.normalizeOrder(
                     dto.homeWidgetOrder.mapNotNull { enumValueOrNull<HomeWidgetType>(it) }
-                )
+                ),
+                homeHiddenWidgets = dto.homeHiddenWidgets
+                    .mapNotNull { enumValueOrNull<HomeWidgetType>(it) }
+                    .toSet()
             )
         }
 
@@ -385,6 +427,14 @@ object BackupSerializer {
                 linkedAppPackage = resolvedPkg,
                 installmentPaid = dto.installmentPaid,
                 installmentTotal = dto.installmentTotal,
+                subscriptionForm = SubscriptionForm.fromRaw(dto.subscriptionForm),
+                familyMemberCount = dto.familyMemberCount.coerceIn(2, 20),
+                familySplitMode = FamilySplitMode.fromRaw(dto.familySplitMode),
+                familyMembers = if (SubscriptionForm.fromRaw(dto.subscriptionForm) == SubscriptionForm.FAMILY) {
+                    dto.familyMembers
+                } else {
+                    emptyList()
+                },
                 anchorDayOfMonth = (dto.anchorDayOfMonth ?: dueDate.dayOfMonth).coerceIn(1, 31),
                 createdAtEpochMillis = dto.createdAtEpochMillis,
                 updatedAtEpochMillis = dto.updatedAtEpochMillis
@@ -419,6 +469,14 @@ object BackupSerializer {
                 badgeColorArgb = BaseAccentColor.normalizeOpaqueArgb(dto.badgeColorArgb),
                 installmentPaid = dto.installmentPaid,
                 installmentTotal = dto.installmentTotal,
+                subscriptionForm = SubscriptionForm.fromRaw(dto.subscriptionForm),
+                familyMemberCount = dto.familyMemberCount.coerceIn(2, 20),
+                familySplitMode = FamilySplitMode.fromRaw(dto.familySplitMode),
+                familyMembers = if (SubscriptionForm.fromRaw(dto.subscriptionForm) == SubscriptionForm.FAMILY) {
+                    dto.familyMembers
+                } else {
+                    emptyList()
+                },
                 previousDueDate = dto.previousDueDate?.takeIf { it.isNotBlank() }?.let(LocalDate::parse),
                 nextDueDateAfterPayment = dto.nextDueDateAfterPayment?.takeIf { it.isNotBlank() }?.let(LocalDate::parse),
                 rateToUsd = dto.rateToUsd

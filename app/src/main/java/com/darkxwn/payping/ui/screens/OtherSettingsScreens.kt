@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.darkxwn.payping.BuildConfig
 import com.darkxwn.payping.R
@@ -83,28 +84,88 @@ fun DisclaimerScreen(
         onNavigateBack = onNavigateBack,
         modifier = modifier
     ) {
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            Column(
+            DisclaimerSection(
+                number = 1,
+                title = stringResource(R.string.disclaimer_section_1_title),
+                paragraphs = listOf(
+                    stringResource(R.string.disclaimer_section_1_p1),
+                    stringResource(R.string.disclaimer_section_1_p2)
+                )
+            )
+            DisclaimerSection(
+                number = 2,
+                title = stringResource(R.string.disclaimer_section_2_title),
+                paragraphs = listOf(
+                    stringResource(R.string.disclaimer_section_2_p1),
+                    stringResource(R.string.disclaimer_section_2_p2)
+                )
+            )
+            DisclaimerSection(
+                number = 3,
+                title = stringResource(R.string.disclaimer_section_3_title),
+                paragraphs = listOf(
+                    stringResource(R.string.disclaimer_section_3_p1),
+                    stringResource(R.string.disclaimer_section_3_p2)
+                )
+            )
+            DisclaimerSection(
+                number = 4,
+                title = stringResource(R.string.disclaimer_section_4_title),
+                paragraphs = listOf(
+                    stringResource(R.string.disclaimer_section_4_p1)
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun DisclaimerSection(
+    number: Int,
+    title: String,
+    paragraphs: List<String>
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = stringResource(R.string.disclaimer_placeholder_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = stringResource(R.string.disclaimer_placeholder_body),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = number.toString(),
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        paragraphs.forEach { paragraph ->
+            Text(
+                text = paragraph,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 20.sp
+            )
         }
     }
 }

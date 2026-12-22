@@ -15,6 +15,7 @@ import com.darkxwn.payping.domain.model.AppLockTimeout
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.AppThemeMode
 import com.darkxwn.payping.domain.model.BaseAccentColor
+import com.darkxwn.payping.domain.model.BottomBarAnimationStyle
 import com.darkxwn.payping.domain.model.BottomBarStyle
 import com.darkxwn.payping.domain.model.CurrencyCatalog
 import com.darkxwn.payping.domain.model.CurrencyOption
@@ -25,6 +26,7 @@ import com.darkxwn.payping.domain.model.NotificationDoneActionMode
 import com.darkxwn.payping.domain.model.PaletteStyle
 import com.darkxwn.payping.domain.model.QuietHoursBehavior
 import com.darkxwn.payping.domain.model.ReminderConstants
+import com.darkxwn.payping.domain.model.ScreenAnimationStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -46,6 +48,8 @@ class SettingsRepository(private val context: Context) {
         val FONT_SCALE_PERCENT = intPreferencesKey("font_scale_percent")
         val BOTTOM_BAR_STYLE = stringPreferencesKey("bottom_bar_style")
         val LIQUID_GLASS_LEVEL = stringPreferencesKey("liquid_glass_level")
+        val SCREEN_ANIMATION_STYLE = stringPreferencesKey("screen_animation_style")
+        val BOTTOM_BAR_ANIMATION_STYLE = stringPreferencesKey("bottom_bar_animation_style")
         val DEFAULT_CURRENCY = stringPreferencesKey("default_currency")
         val RECENT_CURRENCIES = stringPreferencesKey("recent_currencies")
         val NOTIFICATION_DONE_ACTION_MODE = stringPreferencesKey("notification_done_action_mode")
@@ -63,6 +67,7 @@ class SettingsRepository(private val context: Context) {
         val QUIET_HOURS_BEHAVIOR = stringPreferencesKey("quiet_hours_behavior")
         val QUIET_HOURS_OFFSET_MINUTES = intPreferencesKey("quiet_hours_offset_minutes")
         val HOME_WIDGET_ORDER = stringPreferencesKey("home_widget_order")
+        val HOME_HIDDEN_WIDGETS = stringPreferencesKey("home_hidden_widgets")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -79,6 +84,8 @@ class SettingsRepository(private val context: Context) {
         val fontScalePercent = (prefs[Keys.FONT_SCALE_PERCENT] ?: 100).coerceIn(FontScaleRange.MIN_PERCENT, FontScaleRange.MAX_PERCENT)
         val bottomBarStyle = enumOrDefault(prefs[Keys.BOTTOM_BAR_STYLE], BottomBarStyle.PINNED)
         val liquidGlassLevel = enumOrDefault(prefs[Keys.LIQUID_GLASS_LEVEL], LiquidGlassLevel.NONE)
+        val screenAnimationStyle = enumOrDefault(prefs[Keys.SCREEN_ANIMATION_STYLE], ScreenAnimationStyle.SLIDE)
+        val bottomBarAnimationStyle = enumOrDefault(prefs[Keys.BOTTOM_BAR_ANIMATION_STYLE], BottomBarAnimationStyle.SLIDE)
         val currency = CurrencyOption.fromCode(prefs[Keys.DEFAULT_CURRENCY]).code
         val recentCurrencies = decodeRecentCurrencies(prefs[Keys.RECENT_CURRENCIES])
         val notificationDoneActionMode = enumOrDefault(
@@ -99,6 +106,7 @@ class SettingsRepository(private val context: Context) {
         val quietHoursBehavior = enumOrDefault(prefs[Keys.QUIET_HOURS_BEHAVIOR], QuietHoursBehavior.AFTER)
         val quietHoursOffsetMinutes = (prefs[Keys.QUIET_HOURS_OFFSET_MINUTES] ?: 0).coerceIn(0, 360)
         val homeWidgetOrder = HomeWidgetType.decode(prefs[Keys.HOME_WIDGET_ORDER])
+        val homeHiddenWidgets = HomeWidgetType.decodeSet(prefs[Keys.HOME_HIDDEN_WIDGETS])
 
         AppSettings(
             language = language,
@@ -113,6 +121,8 @@ class SettingsRepository(private val context: Context) {
             fontScalePercent = fontScalePercent,
             bottomBarStyle = bottomBarStyle,
             liquidGlassLevel = liquidGlassLevel,
+            screenAnimationStyle = screenAnimationStyle,
+            bottomBarAnimationStyle = bottomBarAnimationStyle,
             defaultCurrencyCode = currency,
             recentCurrencies = recentCurrencies,
             notificationDoneActionMode = notificationDoneActionMode,
@@ -129,7 +139,8 @@ class SettingsRepository(private val context: Context) {
             quietHoursEndMinute = quietHoursEndMinute,
             quietHoursBehavior = quietHoursBehavior,
             quietHoursOffsetMinutes = quietHoursOffsetMinutes,
-            homeWidgetOrder = homeWidgetOrder
+            homeWidgetOrder = homeWidgetOrder,
+            homeHiddenWidgets = homeHiddenWidgets
         )
     }
 
@@ -227,6 +238,18 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun setScreenAnimationStyle(style: ScreenAnimationStyle) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SCREEN_ANIMATION_STYLE] = style.name
+        }
+    }
+
+    suspend fun setBottomBarAnimationStyle(style: BottomBarAnimationStyle) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.BOTTOM_BAR_ANIMATION_STYLE] = style.name
+        }
+    }
+
     suspend fun setDefaultCurrency(currencyCode: String) {
         val validCode = CurrencyOption.fromCode(currencyCode).code
         context.settingsDataStore.edit { prefs ->
@@ -309,6 +332,19 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun setHomeHiddenWidgets(hidden: Set<HomeWidgetType>) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.HOME_HIDDEN_WIDGETS] = HomeWidgetType.encodeSet(hidden)
+        }
+    }
+
+    suspend fun setHomeWidgets(order: List<HomeWidgetType>, hidden: Set<HomeWidgetType>) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.HOME_WIDGET_ORDER] = HomeWidgetType.encode(order)
+            prefs[Keys.HOME_HIDDEN_WIDGETS] = HomeWidgetType.encodeSet(hidden)
+        }
+    }
+
     suspend fun resetAllSettings() {
         context.settingsDataStore.edit { prefs ->
             prefs.clear()
@@ -341,6 +377,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.FONT_SCALE_PERCENT] = imported.fontScalePercent.coerceIn(FontScaleRange.MIN_PERCENT, FontScaleRange.MAX_PERCENT)
             prefs[Keys.BOTTOM_BAR_STYLE] = imported.bottomBarStyle.name
             prefs[Keys.LIQUID_GLASS_LEVEL] = imported.liquidGlassLevel.name
+            prefs[Keys.SCREEN_ANIMATION_STYLE] = imported.screenAnimationStyle.name
+            prefs[Keys.BOTTOM_BAR_ANIMATION_STYLE] = imported.bottomBarAnimationStyle.name
             prefs[Keys.DEFAULT_CURRENCY] = CurrencyOption.fromCode(imported.defaultCurrencyCode).code
             prefs[Keys.RECENT_CURRENCIES] = imported.recentCurrencies
                 .filter(CurrencyCatalog::isSupported)
@@ -363,6 +401,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.QUIET_HOURS_BEHAVIOR] = imported.quietHoursBehavior.name
             prefs[Keys.QUIET_HOURS_OFFSET_MINUTES] = imported.quietHoursOffsetMinutes.coerceIn(0, 360)
             prefs[Keys.HOME_WIDGET_ORDER] = HomeWidgetType.encode(imported.homeWidgetOrder)
+            prefs[Keys.HOME_HIDDEN_WIDGETS] = HomeWidgetType.encodeSet(imported.homeHiddenWidgets)
         }
     }
 

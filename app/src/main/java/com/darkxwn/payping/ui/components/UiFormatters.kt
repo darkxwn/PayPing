@@ -7,6 +7,7 @@ import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
+import com.darkxwn.payping.domain.model.SubscriptionForm
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -20,6 +21,12 @@ fun paymentTypeLabel(paymentType: PaymentType): String = when (paymentType) {
     PaymentType.AUTO_DEBIT -> stringResource(R.string.payment_type_auto_debit)
     PaymentType.TRIAL -> stringResource(R.string.payment_type_trial)
     PaymentType.INSTALLMENT -> stringResource(R.string.payment_type_installment)
+}
+
+@Composable
+fun subscriptionFormLabel(form: SubscriptionForm): String = when (form) {
+    SubscriptionForm.PERSONAL -> stringResource(R.string.subscription_form_personal)
+    SubscriptionForm.FAMILY -> stringResource(R.string.subscription_form_family)
 }
 
 @Composable

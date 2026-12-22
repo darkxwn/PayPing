@@ -5,6 +5,8 @@ import androidx.room.PrimaryKey
 import com.darkxwn.payping.domain.model.BaseAccentColor
 import com.darkxwn.payping.domain.model.BuiltInCategory
 import com.darkxwn.payping.domain.model.CurrencyOption
+import com.darkxwn.payping.domain.model.FamilyShareCodec
+import com.darkxwn.payping.domain.model.FamilySplitMode
 import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
@@ -13,6 +15,7 @@ import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ReminderConstants
 import com.darkxwn.payping.domain.model.ServiceLinkUtils
+import com.darkxwn.payping.domain.model.SubscriptionForm
 import java.time.LocalDate
 import java.util.UUID
 
@@ -54,6 +57,10 @@ data class PaymentReminderEntity(
     val recurrenceIntervalUnit: String = PeriodUnit.MONTHS.name,
     val installmentPaid: Int? = null,
     val installmentTotal: Int? = null,
+    val subscriptionForm: String = SubscriptionForm.PERSONAL.name,
+    val familyMemberCount: Int = 2,
+    val familySplitMode: String = FamilySplitMode.AMOUNT.name,
+    val familyMembersJson: String = "[]",
     val anchorDayOfMonth: Int,
     val createdAtEpochMillis: Long,
     val updatedAtEpochMillis: Long
@@ -82,6 +89,10 @@ data class PaymentHistoryEntity(
     val badgeColorArgb: Long = BaseAccentColor.DEFAULT_ARGB,
     val installmentPaid: Int? = null,
     val installmentTotal: Int? = null,
+    val subscriptionForm: String = SubscriptionForm.PERSONAL.name,
+    val familyMemberCount: Int = 2,
+    val familySplitMode: String = FamilySplitMode.AMOUNT.name,
+    val familyMembersJson: String = "[]",
     val previousDueDateEpochDay: Long? = null,
     val nextDueDateAfterPaymentEpochDay: Long? = null,
     val rateToUsd: Double? = null
@@ -152,6 +163,10 @@ fun PaymentReminderEntity.toDomain(): PaymentReminder {
         linkedAppPackage = resolvedPkg,
         installmentPaid = installmentPaid,
         installmentTotal = installmentTotal,
+        subscriptionForm = SubscriptionForm.fromRaw(subscriptionForm),
+        familyMemberCount = familyMemberCount.coerceIn(2, 20),
+        familySplitMode = FamilySplitMode.fromRaw(familySplitMode),
+        familyMembers = FamilyShareCodec.decode(familyMembersJson),
         anchorDayOfMonth = anchorDayOfMonth.coerceIn(1, 31),
         createdAtEpochMillis = createdAtEpochMillis,
         updatedAtEpochMillis = updatedAtEpochMillis
@@ -188,6 +203,14 @@ fun PaymentReminder.toEntity(): PaymentReminderEntity = PaymentReminderEntity(
     recurrenceIntervalUnit = recurrenceIntervalUnit.name,
     installmentPaid = installmentPaid,
     installmentTotal = installmentTotal,
+    subscriptionForm = subscriptionForm.name,
+    familyMemberCount = familyMemberCount.coerceIn(2, 20),
+    familySplitMode = familySplitMode.name,
+    familyMembersJson = if (subscriptionForm == SubscriptionForm.FAMILY) {
+        FamilyShareCodec.encode(familyMembers)
+    } else {
+        "[]"
+    },
     anchorDayOfMonth = anchorDayOfMonth.coerceIn(1, 31),
     createdAtEpochMillis = createdAtEpochMillis,
     updatedAtEpochMillis = updatedAtEpochMillis
@@ -223,6 +246,10 @@ fun PaymentHistoryEntity.toDomain(): PaymentHistory {
         badgeColorArgb = BaseAccentColor.normalizeOpaqueArgb(badgeColorArgb),
         installmentPaid = installmentPaid,
         installmentTotal = installmentTotal,
+        subscriptionForm = SubscriptionForm.fromRaw(subscriptionForm),
+        familyMemberCount = familyMemberCount.coerceIn(2, 20),
+        familySplitMode = FamilySplitMode.fromRaw(familySplitMode),
+        familyMembers = FamilyShareCodec.decode(familyMembersJson),
         previousDueDate = previousDueDateEpochDay?.let(LocalDate::ofEpochDay),
         nextDueDateAfterPayment = nextDueDateAfterPaymentEpochDay?.let(LocalDate::ofEpochDay),
         rateToUsd = rateToUsd
@@ -250,6 +277,14 @@ fun PaymentHistory.toEntity(): PaymentHistoryEntity = PaymentHistoryEntity(
     badgeColorArgb = BaseAccentColor.normalizeOpaqueArgb(badgeColorArgb),
     installmentPaid = installmentPaid,
     installmentTotal = installmentTotal,
+    subscriptionForm = subscriptionForm.name,
+    familyMemberCount = familyMemberCount.coerceIn(2, 20),
+    familySplitMode = familySplitMode.name,
+    familyMembersJson = if (subscriptionForm == SubscriptionForm.FAMILY) {
+        FamilyShareCodec.encode(familyMembers)
+    } else {
+        "[]"
+    },
     previousDueDateEpochDay = previousDueDate?.toEpochDay(),
     nextDueDateAfterPaymentEpochDay = nextDueDateAfterPayment?.toEpochDay(),
     rateToUsd = rateToUsd

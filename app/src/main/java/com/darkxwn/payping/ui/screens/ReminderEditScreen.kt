@@ -26,11 +26,14 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Unarchive
@@ -44,6 +47,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,6 +66,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -83,6 +88,9 @@ import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.BuiltInCategory
 import com.darkxwn.payping.domain.model.CategoryCatalog
 import com.darkxwn.payping.domain.model.CurrencyOption
+import com.darkxwn.payping.domain.model.FamilyShareCodec
+import com.darkxwn.payping.domain.model.FamilyShareMember
+import com.darkxwn.payping.domain.model.FamilySplitMode
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.PaymentCategory
 import com.darkxwn.payping.domain.model.PaymentReminder
@@ -91,11 +99,13 @@ import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.model.ReminderConstants
+import com.darkxwn.payping.domain.model.SubscriptionForm
 import com.darkxwn.payping.ui.components.AppPackagePickerSheet
 import com.darkxwn.payping.ui.components.CategoryBadgeAvatar
 import com.darkxwn.payping.ui.components.CategoryPickerSheet
 import com.darkxwn.payping.ui.components.CircularGlassIconButton
 import com.darkxwn.payping.ui.components.CurrencyPickerSheet
+import com.darkxwn.payping.ui.components.PayPingSegmentedControl
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
 import com.darkxwn.payping.ui.components.PaymentTypePickerSheet
@@ -103,6 +113,7 @@ import com.darkxwn.payping.ui.components.PeriodDurationPickerSheet
 import com.darkxwn.payping.ui.components.RecurrencePickerSheet
 import com.darkxwn.payping.ui.components.RemindDaysPickerSheet
 import com.darkxwn.payping.ui.components.ServiceBadgePickerSheet
+import com.darkxwn.payping.ui.components.SubscriptionFormPickerSheet
 import com.darkxwn.payping.ui.components.formatLocalDate
 import com.darkxwn.payping.ui.components.paymentTypeLabel
 import com.darkxwn.payping.ui.components.periodDurationLabel
@@ -110,6 +121,9 @@ import com.darkxwn.payping.ui.components.recurrenceLabel
 import com.darkxwn.payping.ui.components.remindDayChipLabel
 import com.darkxwn.payping.ui.components.resolveInstalledAppLabel
 import com.darkxwn.payping.ui.components.resolveSystemLanguageTag
+import com.darkxwn.payping.ui.components.subscriptionFormLabel
+import kotlin.math.abs
+import kotlin.math.roundToLong
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -186,6 +200,11 @@ fun ReminderEditScreen(
     }
     var installmentTotalInput by rememberSaveable(stateKey) { mutableStateOf("6") }
     var installmentPaidInput by rememberSaveable(stateKey) { mutableStateOf("") }
+    var subscriptionFormName by rememberSaveable(stateKey) { mutableStateOf(SubscriptionForm.PERSONAL.name) }
+    var familyMemberCount by rememberSaveable(stateKey) { mutableIntStateOf(2) }
+    var familySplitModeName by rememberSaveable(stateKey) { mutableStateOf(FamilySplitMode.AMOUNT.name) }
+    var familyMembersJson by rememberSaveable(stateKey) { mutableStateOf("[]") }
+    val familyShareInputs = remember(stateKey) { mutableStateMapOf<Int, String>() }
     var selectedDaysCsv by rememberSaveable(stateKey) {
         mutableStateOf(ReminderConstants.DEFAULT_REMIND_DAYS.joinToString(","))
     }
@@ -201,6 +220,7 @@ fun ReminderEditScreen(
     var showTimePicker by remember { mutableStateOf(false) }
     var showCurrencyPicker by remember { mutableStateOf(false) }
     var showPaymentTypePicker by remember { mutableStateOf(false) }
+    var showSubscriptionFormPicker by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showBadgePicker by remember { mutableStateOf(false) }
     var showRecurrencePicker by remember { mutableStateOf(false) }
@@ -245,6 +265,29 @@ fun ReminderEditScreen(
                     recurrenceIntervalCount = existing.recurrenceIntervalCount.coerceIn(1, 365)
                     recurrenceIntervalUnitName = existing.recurrenceIntervalUnit.name
                     installmentTotalInput = existing.installmentTotal?.takeIf { it >= 2 }?.toString() ?: "6"
+                    subscriptionFormName = existing.subscriptionForm.name
+                    familyMemberCount = existing.familyMemberCount.coerceIn(2, 20)
+                    familySplitModeName = existing.familySplitMode.name
+                    val resized = List(familyMemberCount) { idx ->
+                        existing.familyMembers.getOrNull(idx) ?: FamilyShareMember()
+                    }
+                    familyMembersJson = FamilyShareCodec.encode(resized)
+                    familyShareInputs.clear()
+                    resized.forEachIndexed { idx, member ->
+                        familyShareInputs[idx] = if (existing.familySplitMode == FamilySplitMode.PERCENT) {
+                            if (member.sharePercent > 0.0) {
+                                formatEditablePercent(member.sharePercent)
+                            } else {
+                                ""
+                            }
+                        } else {
+                            if (member.shareMinor > 0L) {
+                                MoneyFormat.minorToEditableInput(member.shareMinor, existing.currencyCode)
+                            } else {
+                                ""
+                            }
+                        }
+                    }
                     selectedDaysCsv = existing.remindDaysBefore.joinToString(",")
                     note = existing.note
                 }
@@ -282,6 +325,54 @@ fun ReminderEditScreen(
     val recurrence = RecurrenceType.valueOf(recurrenceName)
     val recurrenceIntervalUnit = PeriodUnit.valueOf(recurrenceIntervalUnitName)
     val paymentType = PaymentType.fromRaw(paymentTypeName)
+    val subscriptionForm = SubscriptionForm.fromRaw(subscriptionFormName)
+    val familySplitMode = FamilySplitMode.fromRaw(familySplitModeName)
+    val familyMembers = remember(familyMembersJson, familyMemberCount) {
+        val decoded = FamilyShareCodec.decode(familyMembersJson)
+        List(familyMemberCount.coerceIn(2, 20)) { idx ->
+            decoded.getOrNull(idx) ?: FamilyShareMember()
+        }
+    }
+
+    fun updateFamilyMembers(updated: List<FamilyShareMember>) {
+        familyMembersJson = FamilyShareCodec.encode(updated)
+    }
+
+    fun syncShareInputsFromMembers(members: List<FamilyShareMember>, mode: FamilySplitMode) {
+        familyShareInputs.clear()
+        members.forEachIndexed { idx, member ->
+            familyShareInputs[idx] = if (mode == FamilySplitMode.PERCENT) {
+                if (member.sharePercent > 0.0) formatEditablePercent(member.sharePercent) else ""
+            } else {
+                if (member.shareMinor > 0L) MoneyFormat.minorToEditableInput(member.shareMinor, currencyCode) else ""
+            }
+        }
+    }
+
+    fun splitEqually(mode: FamilySplitMode = familySplitMode, count: Int = familyMemberCount) {
+        val baseList = List(count.coerceIn(2, 20)) { idx ->
+            familyMembers.getOrNull(idx) ?: FamilyShareMember()
+        }
+        val updated = if (mode == FamilySplitMode.PERCENT) {
+            val shares = FamilyShareCodec.splitEquallyByPercent(count)
+            baseList.mapIndexed { idx, member ->
+                member.copy(sharePercent = shares[idx])
+            }
+        } else {
+            val totalMinor = MoneyFormat.parseAmountToMinor(
+                raw = amountInput,
+                currencyCode = currencyCode,
+                allowZero = true
+            ) ?: 0L
+            val shares = FamilyShareCodec.splitEquallyByAmount(totalMinor, count)
+            baseList.mapIndexed { idx, member ->
+                member.copy(shareMinor = shares[idx])
+            }
+        }
+        updateFamilyMembers(updated)
+        syncShareInputsFromMembers(updated, mode)
+    }
+
     val resolvedCategory = remember(categoryUid, customCategories, langTag) {
         CategoryCatalog.resolve(categoryUid, customCategories, langTag)
     }
@@ -325,6 +416,31 @@ fun ReminderEditScreen(
         showDaysError = !validDays
 
         if (trimmedTitle.isNotEmpty() && parsedMinor != null && validDays && validInstallmentTotal && validInstallmentPaid) {
+            val resolvedFamilyMembers = if (subscriptionForm == SubscriptionForm.FAMILY) {
+                List(familyMemberCount.coerceIn(2, 20)) { idx ->
+                    val base = familyMembers.getOrNull(idx) ?: FamilyShareMember()
+                    val rawShare = familyShareInputs[idx].orEmpty().trim()
+                    if (familySplitMode == FamilySplitMode.PERCENT) {
+                        val parsedPct = rawShare.replace(',', '.').toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: base.sharePercent
+                        base.copy(
+                            name = base.name.trim(),
+                            sharePercent = parsedPct
+                        )
+                    } else {
+                        val parsedShareMinor = MoneyFormat.parseAmountToMinor(
+                            raw = rawShare,
+                            currencyCode = currencyCode,
+                            allowZero = true
+                        ) ?: base.shareMinor
+                        base.copy(
+                            name = base.name.trim(),
+                            shareMinor = parsedShareMinor.coerceAtLeast(0L)
+                        )
+                    }
+                }
+            } else {
+                emptyList()
+            }
             onSave(
                 PaymentReminder(
                     id = if (isEditMode) reminderId else 0L,
@@ -351,6 +467,10 @@ fun ReminderEditScreen(
                     linkedAppPackage = linkedAppPackage.trim(),
                     installmentPaid = if (isInstallment) parsedPaid else null,
                     installmentTotal = if (isInstallment) parsedTotal else null,
+                    subscriptionForm = subscriptionForm,
+                    familyMemberCount = familyMemberCount.coerceIn(2, 20),
+                    familySplitMode = familySplitMode,
+                    familyMembers = resolvedFamilyMembers,
                     anchorDayOfMonth = dueDate.dayOfMonth,
                     createdAtEpochMillis = createdAtMillis
                 )
@@ -746,6 +866,280 @@ fun ReminderEditScreen(
                                     ),
                                     modifier = Modifier.weight(1f)
                                 )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { showSubscriptionFormPicker = true }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Groups,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(R.string.field_subscription_form_label),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(100.dp),
+                            color = if (subscriptionForm == SubscriptionForm.FAMILY) {
+                                MaterialTheme.colorScheme.tertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                            }
+                        ) {
+                            Text(
+                                text = if (subscriptionForm == SubscriptionForm.FAMILY) {
+                                    stringResource(
+                                        R.string.subscription_form_family_badge,
+                                        familyMemberCount.coerceIn(2, 20)
+                                    )
+                                } else {
+                                    subscriptionFormLabel(subscriptionForm)
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (subscriptionForm == SubscriptionForm.FAMILY) {
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                },
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    if (subscriptionForm == SubscriptionForm.FAMILY) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.family_member_count_label),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilledTonalIconButton(
+                                        onClick = {
+                                            val nextCount = (familyMemberCount - 1).coerceIn(2, 20)
+                                            if (nextCount != familyMemberCount) {
+                                                familyMemberCount = nextCount
+                                                val resized = familyMembers.take(nextCount)
+                                                updateFamilyMembers(resized)
+                                                familyShareInputs.remove(nextCount)
+                                            }
+                                        },
+                                        enabled = familyMemberCount > 2,
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Remove,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = familyMemberCount.toString(),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    FilledTonalIconButton(
+                                        onClick = {
+                                            val nextCount = (familyMemberCount + 1).coerceIn(2, 20)
+                                            if (nextCount != familyMemberCount) {
+                                                familyMemberCount = nextCount
+                                                val resized = List(nextCount) { idx ->
+                                                    familyMembers.getOrNull(idx) ?: FamilyShareMember()
+                                                }
+                                                updateFamilyMembers(resized)
+                                            }
+                                        },
+                                        enabled = familyMemberCount < 20,
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            PayPingSegmentedControl(
+                                options = listOf(
+                                    FamilySplitMode.AMOUNT to stringResource(R.string.family_split_amount),
+                                    FamilySplitMode.PERCENT to stringResource(R.string.family_split_percent)
+                                ),
+                                selected = familySplitMode,
+                                onSelect = { mode ->
+                                    familySplitModeName = mode.name
+                                    syncShareInputsFromMembers(familyMembers, mode)
+                                }
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.family_participants_label),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                TextButton(onClick = { splitEqually() }) {
+                                    Text(stringResource(R.string.family_split_equally))
+                                }
+                            }
+
+                            val currencySymbol = CurrencyOption.symbolFor(currencyCode)
+                            familyMembers.forEachIndexed { idx, member ->
+                                val shareRaw = familyShareInputs[idx] ?: ""
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = member.name,
+                                        onValueChange = { updatedName ->
+                                            val updated = familyMembers.toMutableList()
+                                            updated[idx] = member.copy(name = updatedName)
+                                            updateFamilyMembers(updated)
+                                        },
+                                        placeholder = {
+                                            Text(
+                                                if (idx == 0) stringResource(R.string.family_member_me)
+                                                else stringResource(R.string.family_member_default, idx + 1)
+                                            )
+                                        },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(12.dp),
+                                        keyboardOptions = KeyboardOptions(
+                                            capitalization = KeyboardCapitalization.Words,
+                                            imeAction = ImeAction.Next
+                                        ),
+                                        modifier = Modifier.weight(1.25f)
+                                    )
+                                    OutlinedTextField(
+                                        value = shareRaw,
+                                        onValueChange = { raw ->
+                                            familyShareInputs[idx] = raw
+                                            val updated = familyMembers.toMutableList()
+                                            if (familySplitMode == FamilySplitMode.PERCENT) {
+                                                val parsedPct = raw.replace(',', '.').toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0
+                                                updated[idx] = member.copy(sharePercent = parsedPct)
+                                            } else {
+                                                val parsedMinor = MoneyFormat.parseAmountToMinor(
+                                                    raw = raw,
+                                                    currencyCode = currencyCode,
+                                                    allowZero = true
+                                                ) ?: 0L
+                                                updated[idx] = member.copy(shareMinor = parsedMinor)
+                                            }
+                                            updateFamilyMembers(updated)
+                                        },
+                                        placeholder = { Text("0") },
+                                        trailingIcon = {
+                                            Text(
+                                                text = if (familySplitMode == FamilySplitMode.PERCENT) "%" else currencySymbol,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(12.dp),
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Decimal,
+                                            imeAction = ImeAction.Next
+                                        ),
+                                        modifier = Modifier.weight(0.85f)
+                                    )
+                                }
+                            }
+
+                            if (familySplitMode == FamilySplitMode.PERCENT) {
+                                val sumPct = familyMembers.sumOf { it.sharePercent }
+                                val diffPct = 100.0 - sumPct
+                                val isExact = abs(diffPct) < 0.05
+                                Text(
+                                    text = when {
+                                        isExact -> stringResource(R.string.family_split_total_ok_pct)
+                                        diffPct > 0 -> stringResource(
+                                            R.string.family_split_remaining_pct,
+                                            FamilyShareCodec.formatPercent(diffPct)
+                                        )
+                                        else -> stringResource(
+                                            R.string.family_split_over_pct,
+                                            FamilyShareCodec.formatPercent(-diffPct)
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isExact) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    }
+                                )
+                            } else {
+                                val totalMinor = MoneyFormat.parseAmountToMinor(
+                                    raw = amountInput,
+                                    currencyCode = currencyCode,
+                                    allowZero = true
+                                ) ?: 0L
+                                if (totalMinor > 0L) {
+                                    val assignedMinor = familyMembers.sumOf { it.shareMinor }
+                                    val diffMinor = totalMinor - assignedMinor
+                                    val isExact = diffMinor == 0L
+                                    Text(
+                                        text = when {
+                                            isExact -> stringResource(R.string.family_split_total_ok_amount)
+                                            diffMinor > 0L -> stringResource(
+                                                R.string.family_split_remaining_amount,
+                                                MoneyFormat.formatMinorAmount(diffMinor, currencyCode)
+                                            )
+                                            else -> stringResource(
+                                                R.string.family_split_over_amount,
+                                                MoneyFormat.formatMinorAmount(-diffMinor, currencyCode)
+                                            )
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isExact) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.error
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -1306,6 +1700,19 @@ fun ReminderEditScreen(
         )
     }
 
+    if (showSubscriptionFormPicker) {
+        SubscriptionFormPickerSheet(
+            selectedForm = subscriptionForm,
+            onSelect = { chosen ->
+                subscriptionFormName = chosen.name
+                if (chosen == SubscriptionForm.FAMILY && familyMembers.all { it.shareMinor == 0L && it.sharePercent == 0.0 }) {
+                    splitEqually(mode = familySplitMode, count = familyMemberCount)
+                }
+            },
+            onDismiss = { showSubscriptionFormPicker = false }
+        )
+    }
+
     if (showCategoryPicker) {
         CategoryPickerSheet(
             selectedCategoryUid = categoryUid,
@@ -1411,5 +1818,14 @@ private fun EditorSectionHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+private fun formatEditablePercent(percent: Double): String {
+    val rounded = (percent * 100.0).roundToLong() / 100.0
+    return if (rounded % 1.0 == 0.0) {
+        rounded.toLong().toString()
+    } else {
+        "%.2f".format(Locale.US, rounded).trimEnd('0').trimEnd('.')
     }
 }

@@ -23,6 +23,7 @@ import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.AppLockTimeout
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.AppThemeMode
+import com.darkxwn.payping.domain.model.BottomBarAnimationStyle
 import com.darkxwn.payping.domain.model.BottomBarStyle
 import com.darkxwn.payping.domain.model.HomeWidgetType
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
@@ -33,6 +34,7 @@ import com.darkxwn.payping.domain.model.PaymentHistory
 import com.darkxwn.payping.domain.model.PaymentReminder
 import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.QuietHoursBehavior
+import com.darkxwn.payping.domain.model.ScreenAnimationStyle
 import com.darkxwn.payping.domain.update.AppReleaseInfo
 import com.darkxwn.payping.domain.update.AppVersion
 import com.darkxwn.payping.domain.update.ReleaseSelector
@@ -392,6 +394,18 @@ class PayPingViewModel(
         }
     }
 
+    fun setScreenAnimationStyle(style: ScreenAnimationStyle) {
+        viewModelScope.launch {
+            settingsRepository.setScreenAnimationStyle(style)
+        }
+    }
+
+    fun setBottomBarAnimationStyle(style: BottomBarAnimationStyle) {
+        viewModelScope.launch {
+            settingsRepository.setBottomBarAnimationStyle(style)
+        }
+    }
+
     fun setDefaultCurrency(currencyCode: String) {
         viewModelScope.launch {
             settingsRepository.setDefaultCurrency(currencyCode)
@@ -462,6 +476,12 @@ class PayPingViewModel(
     fun setHomeWidgetOrder(order: List<HomeWidgetType>) {
         viewModelScope.launch {
             settingsRepository.setHomeWidgetOrder(order)
+        }
+    }
+
+    fun setHomeWidgets(order: List<HomeWidgetType>, hidden: Set<HomeWidgetType>) {
+        viewModelScope.launch {
+            settingsRepository.setHomeWidgets(order, hidden)
         }
     }
 

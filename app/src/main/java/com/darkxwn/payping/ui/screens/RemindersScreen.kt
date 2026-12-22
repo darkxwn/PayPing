@@ -89,6 +89,7 @@ import com.darkxwn.payping.domain.model.PaymentTemplateCatalog
 import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
+import com.darkxwn.payping.domain.model.SubscriptionForm
 import com.darkxwn.payping.ui.MainUiState
 import com.darkxwn.payping.ui.components.ConfirmDonePaymentDialog
 import com.darkxwn.payping.ui.components.PayPingModalBottomSheet
@@ -642,6 +643,26 @@ private fun ReminderCard(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
+                        }
+
+                        if (reminder.subscriptionForm == SubscriptionForm.FAMILY) {
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.subscription_form_family_badge,
+                                        reminder.familyMemberCount.coerceIn(2, 20)
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                     }
 

@@ -7,10 +7,14 @@ import com.darkxwn.payping.domain.model.AppLockTimeout
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.AppThemeMode
 import com.darkxwn.payping.domain.model.BaseAccentColor
+import com.darkxwn.payping.domain.model.BottomBarAnimationStyle
 import com.darkxwn.payping.domain.model.BottomBarStyle
 import com.darkxwn.payping.domain.model.BuiltInCategory
 import com.darkxwn.payping.domain.model.CategoryCatalog
 import com.darkxwn.payping.domain.model.CurrencyCatalog
+import com.darkxwn.payping.domain.model.FamilyShareCodec
+import com.darkxwn.payping.domain.model.FamilyShareMember
+import com.darkxwn.payping.domain.model.FamilySplitMode
 import com.darkxwn.payping.domain.model.HomeWidgetType
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.NotificationDoneActionMode
@@ -22,7 +26,9 @@ import com.darkxwn.payping.domain.model.PaymentType
 import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.QuietHoursBehavior
 import com.darkxwn.payping.domain.model.RecurrenceType
+import com.darkxwn.payping.domain.model.ScreenAnimationStyle
 import com.darkxwn.payping.domain.model.ServiceBadgeCatalog
+import com.darkxwn.payping.domain.model.SubscriptionForm
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -108,6 +114,14 @@ class MoneyAndBackupTest {
                 paymentType = PaymentType.INSTALLMENT,
                 installmentPaid = 3,
                 installmentTotal = 5,
+                subscriptionForm = SubscriptionForm.FAMILY,
+                familyMemberCount = 3,
+                familySplitMode = FamilySplitMode.PERCENT,
+                familyMembers = listOf(
+                    FamilyShareMember(name = "Я", sharePercent = 50.0),
+                    FamilyShareMember(name = "Анна", sharePercent = 25.0),
+                    FamilyShareMember(name = "Макс", sharePercent = 25.0)
+                ),
                 anchorDayOfMonth = 5
             )
         )
@@ -148,6 +162,8 @@ class MoneyAndBackupTest {
             fontScalePercent = 120,
             bottomBarStyle = BottomBarStyle.FLOATING,
             liquidGlassLevel = LiquidGlassLevel.MAXIMUM,
+            screenAnimationStyle = ScreenAnimationStyle.SPRING,
+            bottomBarAnimationStyle = BottomBarAnimationStyle.FADE,
             defaultCurrencyCode = "EUR",
             recentCurrencies = listOf("TRY", "USD", "RUB"),
             notificationDoneActionMode = NotificationDoneActionMode.ALWAYS,
@@ -170,7 +186,8 @@ class MoneyAndBackupTest {
                 HomeWidgetType.CATEGORY_CHART,
                 HomeWidgetType.DAILY_CHART,
                 HomeWidgetType.PAST_DAILY_CHART
-            )
+            ),
+            homeHiddenWidgets = setOf(HomeWidgetType.PAST_DAILY_CHART)
         )
 
         val encoded = BackupSerializer.encode(
@@ -200,6 +217,12 @@ class MoneyAndBackupTest {
         assertEquals(PaymentType.INSTALLMENT, decoded.reminders[1].paymentType)
         assertEquals(3, decoded.reminders[1].installmentPaid)
         assertEquals(5, decoded.reminders[1].installmentTotal)
+        assertEquals(SubscriptionForm.FAMILY, decoded.reminders[1].subscriptionForm)
+        assertEquals(3, decoded.reminders[1].familyMemberCount)
+        assertEquals(FamilySplitMode.PERCENT, decoded.reminders[1].familySplitMode)
+        assertEquals(3, decoded.reminders[1].familyMembers.size)
+        assertEquals("Анна", decoded.reminders[1].familyMembers[1].name)
+        assertEquals(25.0, decoded.reminders[1].familyMembers[1].sharePercent, 0.001)
         assertEquals(1, decoded.history.size)
         assertEquals("rem-rent-1", decoded.history[0].reminderUid)
         assertEquals(PaymentType.INSTALLMENT, decoded.history[0].paymentType)
@@ -258,6 +281,8 @@ class MoneyAndBackupTest {
         assertEquals(AppFont.SYSTEM, settings.appFont)
         assertEquals(BottomBarStyle.PINNED, settings.bottomBarStyle)
         assertEquals(LiquidGlassLevel.NONE, settings.liquidGlassLevel)
+        assertEquals(ScreenAnimationStyle.SLIDE, settings.screenAnimationStyle)
+        assertEquals(BottomBarAnimationStyle.SLIDE, settings.bottomBarAnimationStyle)
         assertTrue(settings.useSystemFontScale)
         assertEquals(100, settings.fontScalePercent)
         assertEquals(HomeWidgetType.DEFAULT_ORDER, settings.homeWidgetOrder)
@@ -319,5 +344,28 @@ class MoneyAndBackupTest {
             ),
             HomeWidgetType.decode("CATEGORY_CHART,UNKNOWN,SUMMARY,CATEGORY_CHART")
         )
+        assertEquals(
+            setOf(HomeWidgetType.CALENDAR, HomeWidgetType.CATEGORY_CHART),
+            HomeWidgetType.decodeSet("CALENDAR,UNKNOWN,CATEGORY_CHART")
+        )
+    }
+
+    @Test
+    fun familyShareCodec_splitsEquallyAndRoundTrips() {
+        val equalAmounts = FamilyShareCodec.splitEquallyByAmount(1000L, 3)
+        assertEquals(listOf(334L, 333L, 333L), equalAmounts)
+        assertEquals(1000L, equalAmounts.sum())
+
+        val equalPercents = FamilyShareCodec.splitEquallyByPercent(3)
+        assertEquals(100.0, equalPercents.sum(), 0.001)
+        assertEquals("33.34%", FamilyShareCodec.formatPercent(equalPercents[0]))
+        assertEquals("50%", FamilyShareCodec.formatPercent(50.0))
+
+        val members = listOf(
+            FamilyShareMember(name = "Alex", shareMinor = 500_00L, sharePercent = 50.0),
+            FamilyShareMember(name = "Kate", shareMinor = 500_00L, sharePercent = 50.0)
+        )
+        val encoded = FamilyShareCodec.encode(members)
+        assertEquals(members, FamilyShareCodec.decode(encoded))
     }
 }

@@ -55,10 +55,12 @@ import com.darkxwn.payping.domain.model.AppFont
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.AppThemeMode
 import com.darkxwn.payping.domain.model.BaseAccentColor
+import com.darkxwn.payping.domain.model.BottomBarAnimationStyle
 import com.darkxwn.payping.domain.model.BottomBarStyle
 import com.darkxwn.payping.domain.model.FontScaleRange
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
 import com.darkxwn.payping.domain.model.PaletteStyle
+import com.darkxwn.payping.domain.model.ScreenAnimationStyle
 import com.darkxwn.payping.ui.components.ColorPickerDialog
 import com.darkxwn.payping.ui.components.PayPingSegmentedControl
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
@@ -81,6 +83,8 @@ fun ThemeSettingsScreen(
     onFontScalePercentChange: (Int) -> Unit,
     onBottomBarStyleChange: (BottomBarStyle) -> Unit,
     onLiquidGlassLevelChange: (LiquidGlassLevel) -> Unit,
+    onScreenAnimationStyleChange: (ScreenAnimationStyle) -> Unit,
+    onBottomBarAnimationStyleChange: (BottomBarAnimationStyle) -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -542,6 +546,44 @@ fun ThemeSettingsScreen(
                 )
             }
 
+            ExternalSectionTitle(stringResource(R.string.theme_section_animations))
+            ThemeOptionCard {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val screenAnimOptions = listOf(
+                        ScreenAnimationStyle.NONE to R.string.animation_style_none,
+                        ScreenAnimationStyle.SLIDE to R.string.animation_style_slide,
+                        ScreenAnimationStyle.FADE to R.string.animation_style_fade,
+                        ScreenAnimationStyle.SPRING to R.string.animation_style_spring
+                    )
+                    ThemeDropdownRow(
+                        label = stringResource(R.string.theme_screen_animation_label),
+                        options = screenAnimOptions.map { (style, res) -> style to stringResource(res) },
+                        selected = settings.screenAnimationStyle,
+                        onSelect = onScreenAnimationStyleChange
+                    )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+
+                    val bottomBarAnimOptions = listOf(
+                        BottomBarAnimationStyle.NONE to R.string.animation_style_none,
+                        BottomBarAnimationStyle.SLIDE to R.string.animation_style_slide,
+                        BottomBarAnimationStyle.FADE to R.string.animation_style_fade,
+                        BottomBarAnimationStyle.SPRING to R.string.animation_style_spring
+                    )
+                    ThemeDropdownRow(
+                        label = stringResource(R.string.theme_bottom_bar_animation_label),
+                        options = bottomBarAnimOptions.map { (style, res) -> style to stringResource(res) },
+                        selected = settings.bottomBarAnimationStyle,
+                        onSelect = onBottomBarAnimationStyleChange
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
         }
     }
@@ -566,6 +608,80 @@ private fun ExternalSectionTitle(text: String) {
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary
     )
+}
+
+@Composable
+private fun <T> ThemeDropdownRow(
+    label: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val activeLabel = options.firstOrNull { it.first == selected }?.second.orEmpty()
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.small)
+                .clickable(role = Role.DropdownList) { expanded = true }
+                .padding(horizontal = 4.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Box {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = activeLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    options.forEach { (option, optionLabel) ->
+                        DropdownMenuItem(
+                            text = { Text(optionLabel) },
+                            trailingIcon = if (selected == option) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                expanded = false
+                                onSelect(option)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

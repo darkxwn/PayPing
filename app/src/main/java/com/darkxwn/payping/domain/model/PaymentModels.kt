@@ -1,8 +1,12 @@
 package com.darkxwn.payping.domain.model
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.roundToLong
 
 enum class RecurrenceType {
     ONCE,
@@ -17,6 +21,76 @@ enum class PeriodUnit {
     DAYS,
     MONTHS,
     YEARS
+}
+
+enum class SubscriptionForm {
+    PERSONAL,
+    FAMILY;
+
+    companion object {
+        fun fromRaw(raw: String?): SubscriptionForm =
+            entries.firstOrNull { it.name.equals(raw?.trim(), ignoreCase = true) } ?: PERSONAL
+    }
+}
+
+enum class FamilySplitMode {
+    AMOUNT,
+    PERCENT;
+
+    companion object {
+        fun fromRaw(raw: String?): FamilySplitMode =
+            entries.firstOrNull { it.name.equals(raw?.trim(), ignoreCase = true) } ?: AMOUNT
+    }
+}
+
+@Serializable
+data class FamilyShareMember(
+    val name: String = "",
+    val shareMinor: Long = 0L,
+    val sharePercent: Double = 0.0
+)
+
+object FamilyShareCodec {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun encode(members: List<FamilyShareMember>): String =
+        runCatching { json.encodeToString(members) }.getOrDefault("[]")
+
+    fun decode(raw: String?): List<FamilyShareMember> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching { json.decodeFromString<List<FamilyShareMember>>(raw) }
+            .getOrDefault(emptyList())
+    }
+
+    fun splitEquallyByAmount(totalMinor: Long, count: Int): List<Long> {
+        val safeCount = count.coerceAtLeast(1)
+        val safeTotal = totalMinor.coerceAtLeast(0L)
+        val base = safeTotal / safeCount
+        val remainder = (safeTotal % safeCount).toInt()
+        return List(safeCount) { idx ->
+            base + if (idx < remainder) 1L else 0L
+        }
+    }
+
+    fun splitEquallyByPercent(count: Int): List<Double> {
+        val safeCount = count.coerceAtLeast(1)
+        val totalBasisPoints = 10_000 // 100.00%
+        val baseBp = totalBasisPoints / safeCount
+        val remainderBp = totalBasisPoints % safeCount
+        return List(safeCount) { idx ->
+            (baseBp + if (idx < remainderBp) 1 else 0) / 100.0
+        }
+    }
+
+    fun formatPercent(percent: Double): String {
+        val rounded = (percent * 100.0).roundToLong() / 100.0
+        return if (rounded % 1.0 == 0.0) {
+            "${rounded.toLong()}%"
+        } else {
+            val formatted = "%.2f".format(Locale.US, rounded).trimEnd('0').trimEnd('.')
+            "$formatted%"
+        }
+    }
 }
 
 enum class AppThemeMode {
@@ -34,6 +108,20 @@ enum class LiquidGlassLevel {
     NONE,
     STANDARD,
     MAXIMUM
+}
+
+enum class ScreenAnimationStyle {
+    NONE,
+    SLIDE,
+    FADE,
+    SPRING
+}
+
+enum class BottomBarAnimationStyle {
+    NONE,
+    SLIDE,
+    FADE,
+    SPRING
 }
 
 enum class NotificationDoneActionMode {
@@ -142,6 +230,10 @@ data class PaymentReminder(
     val recurrenceIntervalUnit: PeriodUnit = PeriodUnit.MONTHS,
     val installmentPaid: Int? = null,
     val installmentTotal: Int? = null,
+    val subscriptionForm: SubscriptionForm = SubscriptionForm.PERSONAL,
+    val familyMemberCount: Int = 2,
+    val familySplitMode: FamilySplitMode = FamilySplitMode.AMOUNT,
+    val familyMembers: List<FamilyShareMember> = emptyList(),
     val anchorDayOfMonth: Int = dueDate.dayOfMonth,
     val createdAtEpochMillis: Long = 0L,
     val updatedAtEpochMillis: Long = 0L
@@ -168,6 +260,10 @@ data class PaymentHistory(
     val badgeColorArgb: Long = BaseAccentColor.DEFAULT_ARGB,
     val installmentPaid: Int? = null,
     val installmentTotal: Int? = null,
+    val subscriptionForm: SubscriptionForm = SubscriptionForm.PERSONAL,
+    val familyMemberCount: Int = 2,
+    val familySplitMode: FamilySplitMode = FamilySplitMode.AMOUNT,
+    val familyMembers: List<FamilyShareMember> = emptyList(),
     val previousDueDate: LocalDate? = null,
     val nextDueDateAfterPayment: LocalDate? = null,
     val rateToUsd: Double? = null
@@ -220,6 +316,19 @@ enum class HomeWidgetType {
                 }
             return normalizeOrder(parsed)
         }
+
+        fun encodeSet(hidden: Set<HomeWidgetType>): String =
+            DEFAULT_ORDER.filter { it in hidden }.joinToString(",") { it.name }
+
+        fun decodeSet(raw: String?): Set<HomeWidgetType> {
+            if (raw.isNullOrBlank()) return emptySet()
+            return raw.split(',')
+                .mapNotNull { token ->
+                    val trimmed = token.trim()
+                    entries.firstOrNull { it.name.equals(trimmed, ignoreCase = true) }
+                }
+                .toSet()
+        }
     }
 }
 
@@ -236,6 +345,8 @@ data class AppSettings(
     val fontScalePercent: Int = 100,
     val bottomBarStyle: BottomBarStyle = BottomBarStyle.PINNED,
     val liquidGlassLevel: LiquidGlassLevel = LiquidGlassLevel.NONE,
+    val screenAnimationStyle: ScreenAnimationStyle = ScreenAnimationStyle.SLIDE,
+    val bottomBarAnimationStyle: BottomBarAnimationStyle = BottomBarAnimationStyle.SLIDE,
     val defaultCurrencyCode: String = CurrencyOption.RUB.code,
     val recentCurrencies: List<String> = emptyList(),
     val notificationDoneActionMode: NotificationDoneActionMode = NotificationDoneActionMode.DUE_DAY_ONLY,
@@ -252,5 +363,6 @@ data class AppSettings(
     val quietHoursEndMinute: Int = 0,
     val quietHoursBehavior: QuietHoursBehavior = QuietHoursBehavior.AFTER,
     val quietHoursOffsetMinutes: Int = 0,
-    val homeWidgetOrder: List<HomeWidgetType> = HomeWidgetType.DEFAULT_ORDER
+    val homeWidgetOrder: List<HomeWidgetType> = HomeWidgetType.DEFAULT_ORDER,
+    val homeHiddenWidgets: Set<HomeWidgetType> = emptySet()
 )
