@@ -167,8 +167,14 @@
     <string name="disclaimer_section_4_title">Лицензия</string>
     <string name="disclaimer_section_4_p1">Исходный код открыт и распространяется по лицензии GNU GPLv3. Сторонние библиотеки имеют собственные лицензии, а названия и знаки сервисов принадлежат их правообладателям. За изменённые или распространяемые третьими лицами сборки автор не отвечает.</string>
     <string name="about_license_badge">GNU GPLv3</string>
-    <string name="about_description">Открытый и приватный помощник для контроля подписок, регулярных списаний и пробных периодов. Без рекламы, серверов и доступа к банкам.</string>
+    <string name="about_description">Открытый и приватный помощник для учёта подписок, списаний и триалов. Без рекламы, серверов и банков.</string>
     <string name="about_check_updates">Проверить обновление</string>
+    <string name="update_card_title">Обновления</string>
+    <string name="update_card_source">GitHub Releases</string>
+    <string name="update_status_available">Доступно обновление</string>
+    <string name="update_status_up_to_date">Актуальная версия</string>
+    <string name="update_status_error">Ошибка проверки</string>
+    <string name="update_check_action_short">Проверить</string>
     <string name="update_checking">Проверка обновлений…</string>
     <string name="update_include_prereleases">Тестовые сборки (-pre)</string>
     <string name="update_up_to_date">Обновление не найдено (актуальная версия v%1$s)</string>

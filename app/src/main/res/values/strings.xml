@@ -167,8 +167,14 @@
     <string name="disclaimer_section_4_title">License</string>
     <string name="disclaimer_section_4_p1">The source code is open and distributed under the GNU GPLv3 license. Third-party libraries carry their own licenses, and service names and trademarks belong to their respective owners. The author is not responsible for builds modified or distributed by third parties.</string>
     <string name="about_license_badge">GNU GPLv3</string>
-    <string name="about_description">Open-source, privacy-first assistant for subscriptions, recurring bills, and free trials. No ads, no servers, no bank logins.</string>
+    <string name="about_description">Open-source, privacy-first tracker for subscriptions, bills, and trials. No ads, servers, or bank logins.</string>
     <string name="about_check_updates">Check for updates</string>
+    <string name="update_card_title">Updates</string>
+    <string name="update_card_source">GitHub Releases</string>
+    <string name="update_status_available">Update available</string>
+    <string name="update_status_up_to_date">Up to date</string>
+    <string name="update_status_error">Check failed</string>
+    <string name="update_check_action_short">Check</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_include_prereleases">Include test releases (-pre)</string>
     <string name="update_up_to_date">No updates found (up to date: v%1$s)</string>

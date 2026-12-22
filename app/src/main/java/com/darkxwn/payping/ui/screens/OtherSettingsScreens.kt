@@ -1,5 +1,10 @@
 package com.darkxwn.payping.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -7,6 +12,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +31,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
@@ -48,7 +58,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +77,7 @@ import androidx.core.graphics.drawable.toBitmap
 import com.darkxwn.payping.BuildConfig
 import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
+import com.darkxwn.payping.domain.update.AppVersion
 import com.darkxwn.payping.ui.UpdateUiState
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import java.util.Locale
@@ -170,6 +183,7 @@ private fun DisclaimerSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AboutScreen(
     liquidGlassLevel: LiquidGlassLevel,
@@ -246,21 +260,34 @@ fun AboutScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            val isCurrentPreRelease = remember {
+                AppVersion.parse(BuildConfig.VERSION_NAME)?.isPreRelease == true
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "v${BuildConfig.VERSION_NAME}",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
+                    if (isCurrentPreRelease) {
+                        PreReleaseCapsule(compact = false)
+                    }
                 }
                 Surface(
                     shape = RoundedCornerShape(50),
@@ -283,7 +310,10 @@ fun AboutScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 12.dp)
+                lineHeight = 20.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 6.dp)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -426,6 +456,31 @@ private fun AboutExternalLinkRow(
 }
 
 @Composable
+private fun PreReleaseCapsule(compact: Boolean) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val accent = Color(0xFFE08A3A)
+    val bgColor = accent.copy(alpha = if (isDark) 0.20f else 0.16f)
+    val textColor = if (isDark) Color(0xFFF2B880) else Color(0xFF9A5616)
+
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = bgColor
+    ) {
+        Text(
+            text = "PRE",
+            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.4.sp,
+            color = textColor,
+            modifier = Modifier.padding(
+                horizontal = if (compact) 8.dp else 10.dp,
+                vertical = if (compact) 2.dp else 5.dp
+            )
+        )
+    }
+}
+
+@Composable
 private fun AboutUpdateCard(
     updateState: UpdateUiState,
     includePreReleases: Boolean,
@@ -434,60 +489,147 @@ private fun AboutUpdateCard(
     onSelectRelease: (String) -> Unit,
     onDownloadOrInstall: () -> Unit
 ) {
+    val selected = updateState.selectedRelease
+    val isError = updateState.checkError != null
+    val isUpToDate = selected == null && !isError && !updateState.isChecking && updateState.hasCompletedCheck
+
+    val statusTitle = when {
+        updateState.isChecking -> stringResource(R.string.update_checking)
+        selected != null -> stringResource(R.string.update_status_available)
+        isError -> stringResource(R.string.update_status_error)
+        isUpToDate -> stringResource(R.string.update_status_up_to_date)
+        else -> stringResource(R.string.update_card_title)
+    }
+    val statusSubtitle = when {
+        updateState.isChecking -> "v${updateState.currentVersionName}"
+        selected != null -> selected.tagName
+        isError -> updateState.checkError.orEmpty()
+        isUpToDate -> "v${updateState.currentVersionName}"
+        else -> stringResource(R.string.update_card_source)
+    }
+    val badgeContainerColor = if (isError) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val badgeContentColor = if (isError) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            FilledTonalButton(
-                onClick = onCheckUpdates,
-                enabled = !updateState.isChecking && !updateState.isDownloading,
-                modifier = Modifier.fillMaxWidth()
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (updateState.isChecking) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(badgeContainerColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when {
+                        updateState.isChecking -> CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = badgeContentColor
+                        )
+                        isError -> Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = null,
+                            tint = badgeContentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        selected != null -> Icon(
+                            imageVector = Icons.Rounded.NewReleases,
+                            contentDescription = null,
+                            tint = badgeContentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        isUpToDate -> Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = badgeContentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        else -> Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            tint = badgeContentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.update_checking),
-                        fontWeight = FontWeight.SemiBold
+                        text = statusTitle,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.SystemUpdate,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.about_check_updates),
-                        fontWeight = FontWeight.SemiBold
+                        text = statusSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isError) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                FilledTonalButton(
+                    onClick = onCheckUpdates,
+                    enabled = !updateState.isChecking && !updateState.isDownloading,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.update_check_action_short),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
                     )
                 }
             }
 
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                modifier = Modifier.padding(horizontal = 14.dp)
+            )
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
                     .clickable(role = Role.Switch) {
                         onIncludePreReleasesChange(!includePreReleases)
                     }
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = stringResource(R.string.update_include_prereleases),
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 Switch(
@@ -496,124 +638,118 @@ private fun AboutUpdateCard(
                 )
             }
 
-            val selected = updateState.selectedRelease
-            when {
-                selected != null -> {
+            AnimatedVisibility(
+                visible = selected != null,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                if (selected != null) {
                     var versionMenuExpanded by remember { mutableStateOf(false) }
                     val isAlreadyDownloaded = updateState.downloadedTagName == selected.tagName &&
                         !updateState.downloadedApkPath.isNullOrBlank()
 
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
                         border = BorderStroke(
                             1.dp,
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
                         )
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = stringResource(R.string.update_available_title, selected.tagName),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     modifier = Modifier.weight(1f)
-                                )
-                                if (selected.isPreRelease) {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Surface(
-                                        shape = MaterialTheme.shapes.small,
-                                        color = MaterialTheme.colorScheme.tertiaryContainer
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.update_prerelease_badge),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        )
+                                ) {
+                                    Text(
+                                        text = selected.tagName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (selected.isPreRelease) {
+                                        PreReleaseCapsule(compact = true)
                                     }
                                 }
-                            }
 
-                            if (updateState.availableReleases.size > 1) {
-                                Box(modifier = Modifier.fillMaxWidth()) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(MaterialTheme.shapes.small)
-                                            .clickable(
-                                                enabled = !updateState.isDownloading,
-                                                role = Role.DropdownList
-                                            ) {
-                                                versionMenuExpanded = true
-                                            }
-                                            .padding(vertical = 6.dp, horizontal = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.update_version_label),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                text = selected.tagName,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Icon(
-                                                imageVector = Icons.Rounded.KeyboardArrowDown,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-
-                                    DropdownMenu(
-                                        expanded = versionMenuExpanded,
-                                        onDismissRequest = { versionMenuExpanded = false }
-                                    ) {
-                                        updateState.availableReleases.forEach { release ->
-                                            val label = if (release.isPreRelease) {
-                                                "${release.tagName} (${stringResource(R.string.update_prerelease_badge)})"
-                                            } else {
-                                                release.tagName
-                                            }
-                                            DropdownMenuItem(
-                                                text = { Text(label) },
-                                                trailingIcon = if (release.tagName == selected.tagName) {
-                                                    {
-                                                        Icon(
-                                                            imageVector = Icons.Rounded.Check,
-                                                            contentDescription = null,
-                                                            tint = MaterialTheme.colorScheme.primary,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    }
-                                                } else {
-                                                    null
-                                                },
-                                                onClick = {
-                                                    versionMenuExpanded = false
-                                                    onSelectRelease(release.tagName)
+                                if (updateState.availableReleases.size > 1) {
+                                    Box {
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .clickable(
+                                                    enabled = !updateState.isDownloading,
+                                                    role = Role.DropdownList
+                                                ) {
+                                                    versionMenuExpanded = true
                                                 }
-                                            )
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.update_version_label),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Spacer(modifier = Modifier.width(2.dp))
+                                                Icon(
+                                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+
+                                        DropdownMenu(
+                                            expanded = versionMenuExpanded,
+                                            onDismissRequest = { versionMenuExpanded = false }
+                                        ) {
+                                            updateState.availableReleases.forEach { release ->
+                                                val label = if (release.isPreRelease) {
+                                                    "${release.tagName} (${stringResource(R.string.update_prerelease_badge)})"
+                                                } else {
+                                                    release.tagName
+                                                }
+                                                DropdownMenuItem(
+                                                    text = { Text(label) },
+                                                    trailingIcon = if (release.tagName == selected.tagName) {
+                                                        {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.Check,
+                                                                contentDescription = null,
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
+                                                    } else {
+                                                        null
+                                                    },
+                                                    onClick = {
+                                                        versionMenuExpanded = false
+                                                        onSelectRelease(release.tagName)
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -627,13 +763,16 @@ private fun AboutUpdateCard(
                             Text(
                                 text = "${selected.apkAsset.name}$apkSizeMb",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
 
                             if (selected.releaseNotes.isNotBlank()) {
                                 Text(
                                     text = selected.releaseNotes,
                                     style = MaterialTheme.typography.bodySmall,
+                                    lineHeight = 18.sp,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f),
                                     maxLines = 5,
                                     overflow = TextOverflow.Ellipsis
@@ -642,26 +781,36 @@ private fun AboutUpdateCard(
 
                             if (updateState.isDownloading) {
                                 val total = updateState.totalBytes
-                                if (total > 0L) {
-                                    val fraction = (updateState.bytesDownloaded.toFloat() / total.toFloat())
-                                        .coerceIn(0f, 1f)
-                                    val percent = (fraction * 100f).toInt()
-                                    LinearProgressIndicator(
-                                        progress = { fraction },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.update_downloading, percent),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                } else {
-                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                                    Text(
-                                        text = stringResource(R.string.update_downloading_indeterminate),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (total > 0L) {
+                                        val fraction = (updateState.bytesDownloaded.toFloat() / total.toFloat())
+                                            .coerceIn(0f, 1f)
+                                        val percent = (fraction * 100f).toInt()
+                                        LinearProgressIndicator(
+                                            progress = { fraction },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(50))
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.update_downloading, percent),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    } else {
+                                        LinearProgressIndicator(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(50))
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.update_downloading_indeterminate),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
                                 }
                             }
 
@@ -695,53 +844,6 @@ private fun AboutUpdateCard(
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
-                        }
-                    }
-                }
-
-                updateState.checkError != null -> {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)
-                    ) {
-                        Text(
-                            text = updateState.checkError,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
-                        )
-                    }
-                }
-
-                !updateState.isChecking && updateState.hasCompletedCheck -> {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.update_up_to_date, updateState.currentVersionName),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     }
                 }
