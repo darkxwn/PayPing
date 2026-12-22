@@ -124,6 +124,7 @@
     <string name="theme_section_animations">Animations</string>
     <string name="theme_screen_animation_label">Screen transitions</string>
     <string name="theme_bottom_bar_animation_label">Bottom bar</string>
+    <string name="theme_animation_speed_label">Speed</string>
     <string name="animation_style_none">None</string>
     <string name="animation_style_slide">Slide</string>
     <string name="animation_style_fade">Fade</string>

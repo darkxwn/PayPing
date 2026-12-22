@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.darkxwn.payping.R
+import com.darkxwn.payping.domain.model.AnimationSpeedRange
 import com.darkxwn.payping.domain.model.AppFont
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.domain.model.AppThemeMode
@@ -85,6 +86,7 @@ fun ThemeSettingsScreen(
     onLiquidGlassLevelChange: (LiquidGlassLevel) -> Unit,
     onScreenAnimationStyleChange: (ScreenAnimationStyle) -> Unit,
     onBottomBarAnimationStyleChange: (BottomBarAnimationStyle) -> Unit,
+    onAnimationSpeedPercentChange: (Int) -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -581,6 +583,90 @@ fun ThemeSettingsScreen(
                         selected = settings.bottomBarAnimationStyle,
                         onSelect = onBottomBarAnimationStyleChange
                     )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+
+                    val speedEnabled = settings.screenAnimationStyle != ScreenAnimationStyle.NONE ||
+                        settings.bottomBarAnimationStyle != BottomBarAnimationStyle.NONE
+                    val minSpeed = AnimationSpeedRange.MIN_PERCENT.toFloat()
+                    val maxSpeed = AnimationSpeedRange.MAX_PERCENT.toFloat()
+                    val speedStep = AnimationSpeedRange.STEP_PERCENT
+                    var speedSliderPercent by remember(settings.animationSpeedPercent) {
+                        mutableFloatStateOf(AnimationSpeedRange.clamp(settings.animationSpeedPercent).toFloat())
+                    }
+                    val displayedSpeed = AnimationSpeedRange.formatMultiplier(speedSliderPercent.roundToInt())
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.theme_animation_speed_label),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = if (speedEnabled) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                            Text(
+                                text = displayedSpeed,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (speedEnabled) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+
+                        Slider(
+                            value = AnimationSpeedRange.clamp(speedSliderPercent.roundToInt()).toFloat(),
+                            onValueChange = { raw ->
+                                val snapped = AnimationSpeedRange.clamp(
+                                    ((raw - minSpeed) / speedStep).roundToInt() * speedStep + AnimationSpeedRange.MIN_PERCENT
+                                )
+                                speedSliderPercent = snapped.toFloat()
+                            },
+                            onValueChangeFinished = {
+                                val target = AnimationSpeedRange.clamp(speedSliderPercent.roundToInt())
+                                if (target != settings.animationSpeedPercent) {
+                                    onAnimationSpeedPercentChange(target)
+                                }
+                            },
+                            enabled = speedEnabled,
+                            valueRange = minSpeed..maxSpeed,
+                            steps = 5,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = AnimationSpeedRange.formatMultiplier(AnimationSpeedRange.MIN_PERCENT),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = AnimationSpeedRange.formatMultiplier(AnimationSpeedRange.MAX_PERCENT),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
 

@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
 
     private var hasNotificationPermission by mutableStateOf(true)
     private var canScheduleExactAlarms by mutableStateOf(true)
+    private var isWindowFocused by mutableStateOf(false)
 
     private val dateTimeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -107,6 +108,7 @@ class MainActivity : AppCompatActivity() {
 
                         if (isLocked) {
                             AppLockScreen(
+                                isWindowFocused = isWindowFocused,
                                 onUnlocked = { viewModel.onAppUnlockSucceeded() },
                                 onDeviceLockUnavailable = {
                                     viewModel.setAppLockEnabled(false)
@@ -143,7 +145,13 @@ class MainActivity : AppCompatActivity() {
         refreshSystemStates()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        isWindowFocused = hasFocus
+    }
+
     override fun onStop() {
+        isWindowFocused = false
         runCatching { unregisterReceiver(dateTimeReceiver) }
         if (!isChangingConfigurations) {
             viewModel.onAppBackgrounded()

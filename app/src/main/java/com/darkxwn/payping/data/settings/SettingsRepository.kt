@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.darkxwn.payping.domain.model.AnimationSpeedRange
 import com.darkxwn.payping.domain.model.AppFont
 import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.AppLockTimeout
@@ -50,6 +51,7 @@ class SettingsRepository(private val context: Context) {
         val LIQUID_GLASS_LEVEL = stringPreferencesKey("liquid_glass_level")
         val SCREEN_ANIMATION_STYLE = stringPreferencesKey("screen_animation_style")
         val BOTTOM_BAR_ANIMATION_STYLE = stringPreferencesKey("bottom_bar_animation_style")
+        val ANIMATION_SPEED_PERCENT = intPreferencesKey("animation_speed_percent")
         val DEFAULT_CURRENCY = stringPreferencesKey("default_currency")
         val RECENT_CURRENCIES = stringPreferencesKey("recent_currencies")
         val NOTIFICATION_DONE_ACTION_MODE = stringPreferencesKey("notification_done_action_mode")
@@ -86,6 +88,9 @@ class SettingsRepository(private val context: Context) {
         val liquidGlassLevel = enumOrDefault(prefs[Keys.LIQUID_GLASS_LEVEL], LiquidGlassLevel.NONE)
         val screenAnimationStyle = enumOrDefault(prefs[Keys.SCREEN_ANIMATION_STYLE], ScreenAnimationStyle.SLIDE)
         val bottomBarAnimationStyle = enumOrDefault(prefs[Keys.BOTTOM_BAR_ANIMATION_STYLE], BottomBarAnimationStyle.SLIDE)
+        val animationSpeedPercent = AnimationSpeedRange.clamp(
+            prefs[Keys.ANIMATION_SPEED_PERCENT] ?: AnimationSpeedRange.DEFAULT_PERCENT
+        )
         val currency = CurrencyOption.fromCode(prefs[Keys.DEFAULT_CURRENCY]).code
         val recentCurrencies = decodeRecentCurrencies(prefs[Keys.RECENT_CURRENCIES])
         val notificationDoneActionMode = enumOrDefault(
@@ -123,6 +128,7 @@ class SettingsRepository(private val context: Context) {
             liquidGlassLevel = liquidGlassLevel,
             screenAnimationStyle = screenAnimationStyle,
             bottomBarAnimationStyle = bottomBarAnimationStyle,
+            animationSpeedPercent = animationSpeedPercent,
             defaultCurrencyCode = currency,
             recentCurrencies = recentCurrencies,
             notificationDoneActionMode = notificationDoneActionMode,
@@ -247,6 +253,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setBottomBarAnimationStyle(style: BottomBarAnimationStyle) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.BOTTOM_BAR_ANIMATION_STYLE] = style.name
+        }
+    }
+
+    suspend fun setAnimationSpeedPercent(percent: Int) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.ANIMATION_SPEED_PERCENT] = AnimationSpeedRange.clamp(percent)
         }
     }
 
@@ -379,6 +391,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.LIQUID_GLASS_LEVEL] = imported.liquidGlassLevel.name
             prefs[Keys.SCREEN_ANIMATION_STYLE] = imported.screenAnimationStyle.name
             prefs[Keys.BOTTOM_BAR_ANIMATION_STYLE] = imported.bottomBarAnimationStyle.name
+            prefs[Keys.ANIMATION_SPEED_PERCENT] = AnimationSpeedRange.clamp(imported.animationSpeedPercent)
             prefs[Keys.DEFAULT_CURRENCY] = CurrencyOption.fromCode(imported.defaultCurrencyCode).code
             prefs[Keys.RECENT_CURRENCIES] = imported.recentCurrencies
                 .filter(CurrencyCatalog::isSupported)

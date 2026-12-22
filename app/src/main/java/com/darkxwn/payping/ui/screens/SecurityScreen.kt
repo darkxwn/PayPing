@@ -33,6 +33,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,6 +52,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.model.AppLockTimeout
 import com.darkxwn.payping.domain.model.AppSettings
@@ -363,15 +367,28 @@ private fun SecuritySwitchRow(
 
 @Composable
 fun AppLockScreen(
+    isWindowFocused: Boolean,
     onUnlocked: () -> Unit,
     onDeviceLockUnavailable: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val promptTitle = stringResource(R.string.security_prompt_title)
     val promptSubtitle = stringResource(R.string.security_prompt_subtitle)
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var autoPrompted by rememberSaveable { mutableStateOf(false) }
+    var isResumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     fun triggerAuth() {
         if (!AppLockHelper.canUseDeviceLock(context)) {
@@ -391,8 +408,9 @@ fun AppLockScreen(
         )
     }
 
-    LaunchedEffect(Unit) {
-        if (!autoPrompted) {
+    val canAutoPrompt = isResumed && isWindowFocused
+    LaunchedEffect(canAutoPrompt) {
+        if (canAutoPrompt && !autoPrompted) {
             autoPrompted = true
             triggerAuth()
         }

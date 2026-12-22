@@ -1,5 +1,6 @@
 package com.darkxwn.payping.domain.backup
 
+import com.darkxwn.payping.domain.model.AnimationSpeedRange
 import com.darkxwn.payping.domain.model.AppFont
 import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.AppLockTimeout
@@ -65,6 +66,7 @@ data class BackupSettingsDto(
     val liquidGlassLevel: String? = null,
     val screenAnimationStyle: String? = null,
     val bottomBarAnimationStyle: String? = null,
+    val animationSpeedPercent: Int = AnimationSpeedRange.DEFAULT_PERCENT,
     val defaultCurrencyCode: String? = null,
     val recentCurrencies: List<String> = emptyList(),
     val notificationDoneActionMode: String? = null,
@@ -200,6 +202,7 @@ object BackupSerializer {
                 liquidGlassLevel = settings.liquidGlassLevel.name,
                 screenAnimationStyle = settings.screenAnimationStyle.name,
                 bottomBarAnimationStyle = settings.bottomBarAnimationStyle.name,
+                animationSpeedPercent = AnimationSpeedRange.clamp(settings.animationSpeedPercent),
                 defaultCurrencyCode = settings.defaultCurrencyCode,
                 recentCurrencies = settings.recentCurrencies
                     .filter(CurrencyCatalog::isSupported)
@@ -334,6 +337,7 @@ object BackupSerializer {
                 liquidGlassLevel = enumValueOrNull<LiquidGlassLevel>(dto.liquidGlassLevel) ?: LiquidGlassLevel.NONE,
                 screenAnimationStyle = enumValueOrNull<ScreenAnimationStyle>(dto.screenAnimationStyle) ?: ScreenAnimationStyle.SLIDE,
                 bottomBarAnimationStyle = enumValueOrNull<BottomBarAnimationStyle>(dto.bottomBarAnimationStyle) ?: BottomBarAnimationStyle.SLIDE,
+                animationSpeedPercent = AnimationSpeedRange.clamp(dto.animationSpeedPercent),
                 defaultCurrencyCode = CurrencyOption.fromCode(dto.defaultCurrencyCode).code,
                 recentCurrencies = dto.recentCurrencies
                     .map { CurrencyOption.fromCode(it).code }

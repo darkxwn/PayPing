@@ -106,6 +106,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.darkxwn.payping.R
+import com.darkxwn.payping.domain.model.AnimationSpeedRange
 import com.darkxwn.payping.domain.model.BottomBarAnimationStyle
 import com.darkxwn.payping.domain.model.BottomBarStyle
 import com.darkxwn.payping.domain.model.LiquidGlassLevel
@@ -358,14 +359,15 @@ fun PayPingAppScreen(
                             .background(MaterialTheme.colorScheme.background)
                     ) {
                         val screenAnimStyle = settings.screenAnimationStyle
+                        val animSpeed = AnimationSpeedRange.factor(settings.animationSpeedPercent)
                         NavHost(
                             navController = navController,
                             startDestination = TopTab.Home.route,
                             modifier = Modifier.fillMaxSize(),
-                            enterTransition = { buildEnterTransition(screenAnimStyle) },
-                            exitTransition = { buildExitTransition(screenAnimStyle) },
-                            popEnterTransition = { buildPopEnterTransition(screenAnimStyle) },
-                            popExitTransition = { buildPopExitTransition(screenAnimStyle) }
+                            enterTransition = { buildEnterTransition(screenAnimStyle, animSpeed) },
+                            exitTransition = { buildExitTransition(screenAnimStyle, animSpeed) },
+                            popEnterTransition = { buildPopEnterTransition(screenAnimStyle, animSpeed) },
+                            popExitTransition = { buildPopExitTransition(screenAnimStyle, animSpeed) }
                         ) {
                             composable(TopTab.Home.route) {
                                 HomeScreen(
@@ -505,6 +507,7 @@ fun PayPingAppScreen(
                                     onLiquidGlassLevelChange = { viewModel.setLiquidGlassLevel(it) },
                                     onScreenAnimationStyleChange = { viewModel.setScreenAnimationStyle(it) },
                                     onBottomBarAnimationStyleChange = { viewModel.setBottomBarAnimationStyle(it) },
+                                    onAnimationSpeedPercentChange = { viewModel.setAnimationSpeedPercent(it) },
                                     onNavigateBack = { navController.popBackStack() }
                                 )
                             }
@@ -680,24 +683,27 @@ fun PayPingAppScreen(
                     )
                 }
 
+                val animSpeed = AnimationSpeedRange.factor(settings.animationSpeedPercent)
                 AnimatedVisibility(
                     visible = showBottomBar && !isFloatingBottomBar,
-                    enter = bottomBarEnterTransition(settings.bottomBarAnimationStyle),
-                    exit = bottomBarExitTransition(settings.bottomBarAnimationStyle)
+                    enter = bottomBarEnterTransition(settings.bottomBarAnimationStyle, animSpeed),
+                    exit = bottomBarExitTransition(settings.bottomBarAnimationStyle, animSpeed)
                 ) {
                     PinnedNavigationBar(
                         tabs = tabs,
                         currentDestination = currentDestination,
                         animationStyle = settings.bottomBarAnimationStyle,
+                        speedFactor = animSpeed,
                         onSelectTab = navigateToTab
                     )
                 }
             }
 
+            val floatingAnimSpeed = AnimationSpeedRange.factor(settings.animationSpeedPercent)
             AnimatedVisibility(
                 visible = showBottomBar && isFloatingBottomBar,
-                enter = bottomBarEnterTransition(settings.bottomBarAnimationStyle),
-                exit = bottomBarExitTransition(settings.bottomBarAnimationStyle),
+                enter = bottomBarEnterTransition(settings.bottomBarAnimationStyle, floatingAnimSpeed),
+                exit = bottomBarExitTransition(settings.bottomBarAnimationStyle, floatingAnimSpeed),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
@@ -708,12 +714,21 @@ fun PayPingAppScreen(
                     currentDestination = currentDestination,
                     liquidGlassLevel = bottomBarGlassLevel,
                     animationStyle = settings.bottomBarAnimationStyle,
+                    speedFactor = floatingAnimSpeed,
                     hazeState = hazeState,
                     onSelectTab = navigateToTab
                 )
             }
         }
     }
+}
+
+private fun scaledDuration(baseMs: Int, speedFactor: Float): Int =
+    (baseMs / speedFactor.coerceAtLeast(0.5f)).roundToInt().coerceAtLeast(1)
+
+private fun scaledStiffness(baseStiffness: Float, speedFactor: Float): Float {
+    val safe = speedFactor.coerceAtLeast(0.5f)
+    return baseStiffness * safe * safe
 }
 
 private fun topTabIndexFor(route: String?): Int? = when (route) {
@@ -728,7 +743,8 @@ private fun isEditorRoute(route: String?): Boolean =
     route?.startsWith("editor/") == true
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.buildEnterTransition(
-    style: ScreenAnimationStyle
+    style: ScreenAnimationStyle,
+    speedFactor: Float
 ): EnterTransition {
     val fromIdx = topTabIndexFor(initialState.destination.route)
     val toIdx = topTabIndexFor(targetState.destination.route)
@@ -738,59 +754,60 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.buildEnterTransiti
     return when (style) {
         ScreenAnimationStyle.NONE -> EnterTransition.None
         ScreenAnimationStyle.FADE -> fadeIn(
-            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = scaledDuration(220, speedFactor), easing = FastOutSlowInEasing)
         ) + scaleIn(
             initialScale = 0.965f,
-            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = scaledDuration(220, speedFactor), easing = FastOutSlowInEasing)
         )
         ScreenAnimationStyle.SLIDE -> when {
             isTabSwitch -> {
                 val dir = if (toIdx!! >= fromIdx!!) 1 else -1
                 slideInHorizontally(
-                    animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = scaledDuration(250, speedFactor), easing = FastOutSlowInEasing),
                     initialOffsetX = { dir * (it / 7) }
-                ) + fadeIn(animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing))
+                ) + fadeIn(animationSpec = tween(durationMillis = scaledDuration(210, speedFactor), easing = FastOutSlowInEasing))
             }
             isEditor -> slideInVertically(
-                animationSpec = tween(durationMillis = 290, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = scaledDuration(290, speedFactor), easing = FastOutSlowInEasing),
                 initialOffsetY = { it / 2 }
-            ) + fadeIn(animationSpec = tween(durationMillis = 210))
+            ) + fadeIn(animationSpec = tween(durationMillis = scaledDuration(210, speedFactor)))
             else -> slideInHorizontally(
-                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = scaledDuration(280, speedFactor), easing = FastOutSlowInEasing),
                 initialOffsetX = { it }
-            ) + fadeIn(animationSpec = tween(durationMillis = 160))
+            ) + fadeIn(animationSpec = tween(durationMillis = scaledDuration(160, speedFactor)))
         }
         ScreenAnimationStyle.SPRING -> when {
             isTabSwitch -> {
                 val dir = if (toIdx!! >= fromIdx!!) 1 else -1
                 slideInHorizontally(
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = scaledStiffness(360f, speedFactor)),
                     initialOffsetX = { dir * (it / 4) }
                 ) + scaleIn(
                     initialScale = 0.94f,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f)
-                ) + fadeIn(animationSpec = tween(durationMillis = 180))
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = scaledStiffness(360f, speedFactor))
+                ) + fadeIn(animationSpec = tween(durationMillis = scaledDuration(180, speedFactor)))
             }
             isEditor -> slideInVertically(
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 340f),
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = scaledStiffness(340f, speedFactor)),
                 initialOffsetY = { (it * 0.65f).roundToInt() }
             ) + scaleIn(
                 initialScale = 0.94f,
-                animationSpec = spring(dampingRatio = 0.74f, stiffness = 340f)
-            ) + fadeIn(animationSpec = tween(durationMillis = 180))
+                animationSpec = spring(dampingRatio = 0.74f, stiffness = scaledStiffness(340f, speedFactor))
+            ) + fadeIn(animationSpec = tween(durationMillis = scaledDuration(180, speedFactor)))
             else -> slideInHorizontally(
-                animationSpec = spring(dampingRatio = 0.74f, stiffness = 360f),
+                animationSpec = spring(dampingRatio = 0.74f, stiffness = scaledStiffness(360f, speedFactor)),
                 initialOffsetX = { it }
             ) + scaleIn(
                 initialScale = 0.97f,
-                animationSpec = spring(dampingRatio = 0.74f, stiffness = 360f)
-            ) + fadeIn(animationSpec = tween(durationMillis = 150))
+                animationSpec = spring(dampingRatio = 0.74f, stiffness = scaledStiffness(360f, speedFactor))
+            ) + fadeIn(animationSpec = tween(durationMillis = scaledDuration(150, speedFactor)))
         }
     }
 }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.buildExitTransition(
-    style: ScreenAnimationStyle
+    style: ScreenAnimationStyle,
+    speedFactor: Float
 ): ExitTransition {
     val fromIdx = topTabIndexFor(initialState.destination.route)
     val toIdx = topTabIndexFor(targetState.destination.route)
@@ -800,68 +817,69 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.buildExitTransitio
     return when (style) {
         ScreenAnimationStyle.NONE -> ExitTransition.None
         ScreenAnimationStyle.FADE -> fadeOut(
-            animationSpec = tween(durationMillis = 130, easing = FastOutLinearInEasing)
+            animationSpec = tween(durationMillis = scaledDuration(130, speedFactor), easing = FastOutLinearInEasing)
         ) + scaleOut(
             targetScale = 0.985f,
-            animationSpec = tween(durationMillis = 130, easing = FastOutLinearInEasing)
+            animationSpec = tween(durationMillis = scaledDuration(130, speedFactor), easing = FastOutLinearInEasing)
         )
         ScreenAnimationStyle.SLIDE -> when {
             isTabSwitch -> {
                 val dir = if (toIdx!! >= fromIdx!!) 1 else -1
                 slideOutHorizontally(
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = scaledDuration(220, speedFactor), easing = FastOutSlowInEasing),
                     targetOffsetX = { -dir * (it / 10) }
-                ) + fadeOut(animationSpec = tween(durationMillis = 170, easing = FastOutLinearInEasing))
+                ) + fadeOut(animationSpec = tween(durationMillis = scaledDuration(170, speedFactor), easing = FastOutLinearInEasing))
             }
             isToEditor -> scaleOut(
                 targetScale = 0.96f,
-                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = scaledDuration(260, speedFactor), easing = FastOutSlowInEasing)
             ) + fadeOut(
                 targetAlpha = 0.84f,
-                animationSpec = tween(durationMillis = 220)
+                animationSpec = tween(durationMillis = scaledDuration(220, speedFactor))
             )
             else -> slideOutHorizontally(
-                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = scaledDuration(280, speedFactor), easing = FastOutSlowInEasing),
                 targetOffsetX = { -(it / 4) }
             ) + fadeOut(
                 targetAlpha = 0.78f,
-                animationSpec = tween(durationMillis = 240)
+                animationSpec = tween(durationMillis = scaledDuration(240, speedFactor))
             )
         }
         ScreenAnimationStyle.SPRING -> when {
             isTabSwitch -> {
                 val dir = if (toIdx!! >= fromIdx!!) 1 else -1
                 slideOutHorizontally(
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = scaledStiffness(420f, speedFactor)),
                     targetOffsetX = { -dir * (it / 6) }
                 ) + scaleOut(
                     targetScale = 0.95f,
-                    animationSpec = tween(durationMillis = 180)
-                ) + fadeOut(animationSpec = tween(durationMillis = 150))
+                    animationSpec = tween(durationMillis = scaledDuration(180, speedFactor))
+                ) + fadeOut(animationSpec = tween(durationMillis = scaledDuration(150, speedFactor)))
             }
             isToEditor -> scaleOut(
                 targetScale = 0.93f,
-                animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f)
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = scaledStiffness(360f, speedFactor))
             ) + fadeOut(
                 targetAlpha = 0.75f,
-                animationSpec = tween(durationMillis = 200)
+                animationSpec = tween(durationMillis = scaledDuration(200, speedFactor))
             )
             else -> slideOutHorizontally(
-                animationSpec = spring(dampingRatio = 0.85f, stiffness = 380f),
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = scaledStiffness(380f, speedFactor)),
                 targetOffsetX = { -(it / 3) }
             ) + scaleOut(
                 targetScale = 0.94f,
-                animationSpec = tween(durationMillis = 220)
+                animationSpec = tween(durationMillis = scaledDuration(220, speedFactor))
             ) + fadeOut(
                 targetAlpha = 0.72f,
-                animationSpec = tween(durationMillis = 220)
+                animationSpec = tween(durationMillis = scaledDuration(220, speedFactor))
             )
         }
     }
 }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.buildPopEnterTransition(
-    style: ScreenAnimationStyle
+    style: ScreenAnimationStyle,
+    speedFactor: Float
 ): EnterTransition {
     val fromIdx = topTabIndexFor(initialState.destination.route)
     val toIdx = topTabIndexFor(targetState.destination.route)
@@ -871,53 +889,54 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.buildPopEnterTrans
     return when (style) {
         ScreenAnimationStyle.NONE -> EnterTransition.None
         ScreenAnimationStyle.FADE -> fadeIn(
-            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = scaledDuration(220, speedFactor), easing = FastOutSlowInEasing)
         ) + scaleIn(
             initialScale = 0.965f,
-            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = scaledDuration(220, speedFactor), easing = FastOutSlowInEasing)
         )
         ScreenAnimationStyle.SLIDE -> when {
-            isTabSwitch -> buildEnterTransition(style)
+            isTabSwitch -> buildEnterTransition(style, speedFactor)
             isFromEditor -> scaleIn(
                 initialScale = 0.96f,
-                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = scaledDuration(260, speedFactor), easing = FastOutSlowInEasing)
             ) + fadeIn(
                 initialAlpha = 0.84f,
-                animationSpec = tween(durationMillis = 200)
+                animationSpec = tween(durationMillis = scaledDuration(200, speedFactor))
             )
             else -> slideInHorizontally(
-                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = scaledDuration(260, speedFactor), easing = FastOutSlowInEasing),
                 initialOffsetX = { -(it / 4) }
             ) + fadeIn(
                 initialAlpha = 0.78f,
-                animationSpec = tween(durationMillis = 220)
+                animationSpec = tween(durationMillis = scaledDuration(220, speedFactor))
             )
         }
         ScreenAnimationStyle.SPRING -> when {
-            isTabSwitch -> buildEnterTransition(style)
+            isTabSwitch -> buildEnterTransition(style, speedFactor)
             isFromEditor -> scaleIn(
                 initialScale = 0.93f,
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f)
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = scaledStiffness(360f, speedFactor))
             ) + fadeIn(
                 initialAlpha = 0.75f,
-                animationSpec = tween(durationMillis = 200)
+                animationSpec = tween(durationMillis = scaledDuration(200, speedFactor))
             )
             else -> slideInHorizontally(
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f),
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = scaledStiffness(360f, speedFactor)),
                 initialOffsetX = { -(it / 3) }
             ) + scaleIn(
                 initialScale = 0.94f,
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f)
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = scaledStiffness(360f, speedFactor))
             ) + fadeIn(
                 initialAlpha = 0.72f,
-                animationSpec = tween(durationMillis = 200)
+                animationSpec = tween(durationMillis = scaledDuration(200, speedFactor))
             )
         }
     }
 }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.buildPopExitTransition(
-    style: ScreenAnimationStyle
+    style: ScreenAnimationStyle,
+    speedFactor: Float
 ): ExitTransition {
     val fromIdx = topTabIndexFor(initialState.destination.route)
     val toIdx = topTabIndexFor(targetState.destination.route)
@@ -927,66 +946,72 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.buildPopExitTransi
     return when (style) {
         ScreenAnimationStyle.NONE -> ExitTransition.None
         ScreenAnimationStyle.FADE -> fadeOut(
-            animationSpec = tween(durationMillis = 130, easing = FastOutLinearInEasing)
+            animationSpec = tween(durationMillis = scaledDuration(130, speedFactor), easing = FastOutLinearInEasing)
         ) + scaleOut(
             targetScale = 0.985f,
-            animationSpec = tween(durationMillis = 130, easing = FastOutLinearInEasing)
+            animationSpec = tween(durationMillis = scaledDuration(130, speedFactor), easing = FastOutLinearInEasing)
         )
         ScreenAnimationStyle.SLIDE -> when {
-            isTabSwitch -> buildExitTransition(style)
+            isTabSwitch -> buildExitTransition(style, speedFactor)
             isFromEditor -> slideOutVertically(
-                animationSpec = tween(durationMillis = 240, easing = FastOutLinearInEasing),
+                animationSpec = tween(durationMillis = scaledDuration(240, speedFactor), easing = FastOutLinearInEasing),
                 targetOffsetY = { it / 2 }
-            ) + fadeOut(animationSpec = tween(durationMillis = 180))
+            ) + fadeOut(animationSpec = tween(durationMillis = scaledDuration(180, speedFactor)))
             else -> slideOutHorizontally(
-                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = scaledDuration(260, speedFactor), easing = FastOutSlowInEasing),
                 targetOffsetX = { it }
-            ) + fadeOut(animationSpec = tween(durationMillis = 160))
+            ) + fadeOut(animationSpec = tween(durationMillis = scaledDuration(160, speedFactor)))
         }
         ScreenAnimationStyle.SPRING -> when {
-            isTabSwitch -> buildExitTransition(style)
+            isTabSwitch -> buildExitTransition(style, speedFactor)
             isFromEditor -> slideOutVertically(
-                animationSpec = tween(durationMillis = 240, easing = FastOutLinearInEasing),
+                animationSpec = tween(durationMillis = scaledDuration(240, speedFactor), easing = FastOutLinearInEasing),
                 targetOffsetY = { (it * 0.65f).roundToInt() }
-            ) + fadeOut(animationSpec = tween(durationMillis = 180))
+            ) + fadeOut(animationSpec = tween(durationMillis = scaledDuration(180, speedFactor)))
             else -> slideOutHorizontally(
-                animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f),
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = scaledStiffness(420f, speedFactor)),
                 targetOffsetX = { it }
-            ) + fadeOut(animationSpec = tween(durationMillis = 160))
+            ) + fadeOut(animationSpec = tween(durationMillis = scaledDuration(160, speedFactor)))
         }
     }
 }
 
-private fun bottomBarEnterTransition(style: BottomBarAnimationStyle): EnterTransition = when (style) {
+private fun bottomBarEnterTransition(
+    style: BottomBarAnimationStyle,
+    speedFactor: Float
+): EnterTransition = when (style) {
     BottomBarAnimationStyle.NONE -> EnterTransition.None
-    BottomBarAnimationStyle.FADE -> fadeIn(animationSpec = tween(durationMillis = 200))
+    BottomBarAnimationStyle.FADE -> fadeIn(animationSpec = tween(durationMillis = scaledDuration(200, speedFactor)))
     BottomBarAnimationStyle.SLIDE -> slideInVertically(
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = scaledDuration(220, speedFactor), easing = FastOutSlowInEasing),
         initialOffsetY = { it }
-    ) + fadeIn(animationSpec = tween(durationMillis = 180))
+    ) + fadeIn(animationSpec = tween(durationMillis = scaledDuration(180, speedFactor)))
     BottomBarAnimationStyle.SPRING -> slideInVertically(
-        animationSpec = spring(dampingRatio = 0.70f, stiffness = 360f),
+        animationSpec = spring(dampingRatio = 0.70f, stiffness = scaledStiffness(360f, speedFactor)),
         initialOffsetY = { it }
     ) + scaleIn(
         initialScale = 0.92f,
-        animationSpec = spring(dampingRatio = 0.70f, stiffness = 360f)
-    ) + fadeIn(animationSpec = tween(durationMillis = 180))
+        animationSpec = spring(dampingRatio = 0.70f, stiffness = scaledStiffness(360f, speedFactor))
+    ) + fadeIn(animationSpec = tween(durationMillis = scaledDuration(180, speedFactor)))
 }
 
-private fun bottomBarExitTransition(style: BottomBarAnimationStyle): ExitTransition = when (style) {
+private fun bottomBarExitTransition(
+    style: BottomBarAnimationStyle,
+    speedFactor: Float
+): ExitTransition = when (style) {
     BottomBarAnimationStyle.NONE -> ExitTransition.None
-    BottomBarAnimationStyle.FADE -> fadeOut(animationSpec = tween(durationMillis = 160))
+    BottomBarAnimationStyle.FADE -> fadeOut(animationSpec = tween(durationMillis = scaledDuration(160, speedFactor)))
     BottomBarAnimationStyle.SLIDE -> slideOutVertically(
-        animationSpec = tween(durationMillis = 180, easing = FastOutLinearInEasing),
+        animationSpec = tween(durationMillis = scaledDuration(180, speedFactor), easing = FastOutLinearInEasing),
         targetOffsetY = { it }
-    ) + fadeOut(animationSpec = tween(durationMillis = 140))
+    ) + fadeOut(animationSpec = tween(durationMillis = scaledDuration(140, speedFactor)))
     BottomBarAnimationStyle.SPRING -> slideOutVertically(
-        animationSpec = tween(durationMillis = 180, easing = FastOutLinearInEasing),
+        animationSpec = tween(durationMillis = scaledDuration(180, speedFactor), easing = FastOutLinearInEasing),
         targetOffsetY = { it }
     ) + scaleOut(
         targetScale = 0.92f,
-        animationSpec = tween(durationMillis = 160)
-    ) + fadeOut(animationSpec = tween(durationMillis = 140))
+        animationSpec = tween(durationMillis = scaledDuration(160, speedFactor))
+    ) + fadeOut(animationSpec = tween(durationMillis = scaledDuration(140, speedFactor)))
 }
 
 @Composable
@@ -994,6 +1019,7 @@ private fun PinnedNavigationBar(
     tabs: List<TopTab>,
     currentDestination: NavDestination?,
     animationStyle: BottomBarAnimationStyle,
+    speedFactor: Float,
     onSelectTab: (TopTab) -> Unit
 ) {
     Surface(
@@ -1004,6 +1030,7 @@ private fun PinnedNavigationBar(
             tabs = tabs,
             currentDestination = currentDestination,
             animationStyle = animationStyle,
+            speedFactor = speedFactor,
             activeIndicatorAlpha = 1f,
             isLiquidGlass = false,
             indicatorShape = RoundedCornerShape(18.dp),
@@ -1024,6 +1051,7 @@ private fun FloatingLiquidBottomBar(
     currentDestination: NavDestination?,
     liquidGlassLevel: LiquidGlassLevel,
     animationStyle: BottomBarAnimationStyle,
+    speedFactor: Float,
     hazeState: HazeState,
     onSelectTab: (TopTab) -> Unit,
     modifier: Modifier = Modifier
@@ -1051,6 +1079,7 @@ private fun FloatingLiquidBottomBar(
             tabs = tabs,
             currentDestination = currentDestination,
             animationStyle = animationStyle,
+            speedFactor = speedFactor,
             activeIndicatorAlpha = activeIndicatorAlpha,
             isLiquidGlass = liquidGlassLevel != LiquidGlassLevel.NONE,
             indicatorShape = RoundedCornerShape(22.dp),
@@ -1068,6 +1097,7 @@ private fun InteractiveBottomBarContent(
     tabs: List<TopTab>,
     currentDestination: NavDestination?,
     animationStyle: BottomBarAnimationStyle,
+    speedFactor: Float,
     activeIndicatorAlpha: Float,
     isLiquidGlass: Boolean,
     indicatorShape: RoundedCornerShape,
@@ -1107,7 +1137,7 @@ private fun InteractiveBottomBarContent(
         animationSpec = if (animationStyle == BottomBarAnimationStyle.NONE) {
             tween(durationMillis = 0)
         } else {
-            tween(durationMillis = 160)
+            tween(durationMillis = scaledDuration(160, speedFactor))
         },
         label = "bottomBarIndicatorAlpha"
     )
@@ -1125,8 +1155,8 @@ private fun InteractiveBottomBarContent(
         targetValue = targetPillScale,
         animationSpec = when (animationStyle) {
             BottomBarAnimationStyle.NONE -> tween(durationMillis = 0)
-            BottomBarAnimationStyle.SPRING -> spring(dampingRatio = 0.56f, stiffness = 380f)
-            else -> spring(dampingRatio = 0.78f, stiffness = 460f)
+            BottomBarAnimationStyle.SPRING -> spring(dampingRatio = 0.56f, stiffness = scaledStiffness(380f, speedFactor))
+            else -> spring(dampingRatio = 0.78f, stiffness = scaledStiffness(460f, speedFactor))
         },
         label = "bottomBarPillScale"
     )
@@ -1158,8 +1188,8 @@ private fun InteractiveBottomBarContent(
             animationSpec = when {
                 isScrubbing -> spring(dampingRatio = 1f, stiffness = 2400f)
                 animationStyle == BottomBarAnimationStyle.NONE -> tween(durationMillis = 0)
-                animationStyle == BottomBarAnimationStyle.SPRING -> spring(dampingRatio = 0.58f, stiffness = 360f)
-                else -> spring(dampingRatio = 0.85f, stiffness = 420f)
+                animationStyle == BottomBarAnimationStyle.SPRING -> spring(dampingRatio = 0.58f, stiffness = scaledStiffness(360f, speedFactor))
+                else -> spring(dampingRatio = 0.85f, stiffness = scaledStiffness(420f, speedFactor))
             },
             label = "bottomBarPillOffset"
         )
@@ -1307,7 +1337,7 @@ private fun InteractiveBottomBarContent(
                         } else {
                             0f
                         },
-                        animationSpec = tween(durationMillis = 200),
+                        animationSpec = tween(durationMillis = scaledDuration(200, speedFactor)),
                         label = "bottomBarTabFade_$index"
                     )
 
@@ -1321,7 +1351,7 @@ private fun InteractiveBottomBarContent(
                         animationSpec = if (animationStyle == BottomBarAnimationStyle.NONE) {
                             tween(durationMillis = 0)
                         } else {
-                            tween(durationMillis = 200)
+                            tween(durationMillis = scaledDuration(200, speedFactor))
                         },
                         label = "bottomBarTabTint_$index"
                     )
@@ -1336,8 +1366,8 @@ private fun InteractiveBottomBarContent(
                     val iconScale by animateFloatAsState(
                         targetValue = targetIconScale,
                         animationSpec = when (animationStyle) {
-                            BottomBarAnimationStyle.SPRING -> spring(dampingRatio = 0.50f, stiffness = 340f)
-                            BottomBarAnimationStyle.SLIDE -> spring(dampingRatio = 0.78f, stiffness = 440f)
+                            BottomBarAnimationStyle.SPRING -> spring(dampingRatio = 0.50f, stiffness = scaledStiffness(340f, speedFactor))
+                            BottomBarAnimationStyle.SLIDE -> spring(dampingRatio = 0.78f, stiffness = scaledStiffness(440f, speedFactor))
                             else -> tween(durationMillis = 0)
                         },
                         label = "bottomBarIconScale_$index"

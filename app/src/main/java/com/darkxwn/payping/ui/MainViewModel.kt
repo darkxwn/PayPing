@@ -406,6 +406,12 @@ class PayPingViewModel(
         }
     }
 
+    fun setAnimationSpeedPercent(percent: Int) {
+        viewModelScope.launch {
+            settingsRepository.setAnimationSpeedPercent(percent)
+        }
+    }
+
     fun setDefaultCurrency(currencyCode: String) {
         viewModelScope.launch {
             settingsRepository.setDefaultCurrency(currencyCode)

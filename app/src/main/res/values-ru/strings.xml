@@ -124,6 +124,7 @@
     <string name="theme_section_animations">Анимации</string>
     <string name="theme_screen_animation_label">Переключение экранов</string>
     <string name="theme_bottom_bar_animation_label">Нижняя панель</string>
+    <string name="theme_animation_speed_label">Скорость</string>
     <string name="animation_style_none">Нет</string>
     <string name="animation_style_slide">Слайд</string>
     <string name="animation_style_fade">Затухание</string>

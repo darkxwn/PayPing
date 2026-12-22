@@ -1,6 +1,7 @@
 package com.darkxwn.payping.domain.logic
 
 import com.darkxwn.payping.domain.backup.BackupSerializer
+import com.darkxwn.payping.domain.model.AnimationSpeedRange
 import com.darkxwn.payping.domain.model.AppFont
 import com.darkxwn.payping.domain.model.AppLanguage
 import com.darkxwn.payping.domain.model.AppLockTimeout
@@ -164,6 +165,7 @@ class MoneyAndBackupTest {
             liquidGlassLevel = LiquidGlassLevel.MAXIMUM,
             screenAnimationStyle = ScreenAnimationStyle.SPRING,
             bottomBarAnimationStyle = BottomBarAnimationStyle.FADE,
+            animationSpeedPercent = 150,
             defaultCurrencyCode = "EUR",
             recentCurrencies = listOf("TRY", "USD", "RUB"),
             notificationDoneActionMode = NotificationDoneActionMode.ALWAYS,
@@ -283,6 +285,12 @@ class MoneyAndBackupTest {
         assertEquals(LiquidGlassLevel.NONE, settings.liquidGlassLevel)
         assertEquals(ScreenAnimationStyle.SLIDE, settings.screenAnimationStyle)
         assertEquals(BottomBarAnimationStyle.SLIDE, settings.bottomBarAnimationStyle)
+        assertEquals(AnimationSpeedRange.DEFAULT_PERCENT, settings.animationSpeedPercent)
+        assertEquals("0.5×", AnimationSpeedRange.formatMultiplier(50))
+        assertEquals("0.75×", AnimationSpeedRange.formatMultiplier(75))
+        assertEquals("1.0×", AnimationSpeedRange.formatMultiplier(100))
+        assertEquals("1.5×", AnimationSpeedRange.formatMultiplier(150))
+        assertEquals("2.0×", AnimationSpeedRange.formatMultiplier(200))
         assertTrue(settings.useSystemFontScale)
         assertEquals(100, settings.fontScalePercent)
         assertEquals(HomeWidgetType.DEFAULT_ORDER, settings.homeWidgetOrder)

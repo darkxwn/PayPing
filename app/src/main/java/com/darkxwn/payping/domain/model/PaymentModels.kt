@@ -124,6 +124,26 @@ enum class BottomBarAnimationStyle {
     SPRING
 }
 
+object AnimationSpeedRange {
+    const val MIN_PERCENT = 50
+    const val MAX_PERCENT = 200
+    const val DEFAULT_PERCENT = 100
+    const val STEP_PERCENT = 25
+
+    fun clamp(percent: Int): Int = percent.coerceIn(MIN_PERCENT, MAX_PERCENT)
+
+    fun factor(percent: Int): Float = clamp(percent) / 100f
+
+    fun formatMultiplier(percent: Int): String {
+        val clamped = clamp(percent)
+        return when {
+            clamped % 100 == 0 -> "${clamped / 100}.0×"
+            clamped % 10 == 0 -> "${clamped / 100}.${(clamped % 100) / 10}×"
+            else -> "${clamped / 100}.${(clamped % 100).toString().padStart(2, '0')}×"
+        }
+    }
+}
+
 enum class NotificationDoneActionMode {
     DUE_DAY_ONLY,
     ALWAYS,
@@ -347,6 +367,7 @@ data class AppSettings(
     val liquidGlassLevel: LiquidGlassLevel = LiquidGlassLevel.NONE,
     val screenAnimationStyle: ScreenAnimationStyle = ScreenAnimationStyle.SLIDE,
     val bottomBarAnimationStyle: BottomBarAnimationStyle = BottomBarAnimationStyle.SLIDE,
+    val animationSpeedPercent: Int = AnimationSpeedRange.DEFAULT_PERCENT,
     val defaultCurrencyCode: String = CurrencyOption.RUB.code,
     val recentCurrencies: List<String> = emptyList(),
     val notificationDoneActionMode: NotificationDoneActionMode = NotificationDoneActionMode.DUE_DAY_ONLY,
