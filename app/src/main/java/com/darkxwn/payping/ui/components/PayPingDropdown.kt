@@ -2,7 +2,8 @@ package com.darkxwn.payping.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -62,6 +64,7 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import kotlin.math.abs
 
 data class PayPingDropdownOption<T>(
     val value: T,
@@ -75,7 +78,7 @@ private val MorphExpandEasing = CubicBezierEasing(0.18f, 0f, 0f, 1f)
 private class CapsuleMorphPositionProvider(
     private val marginPx: Int,
     private val shadowPadPx: Int,
-    private val onDirectionResolved: (openUpward: Boolean) -> Unit
+    private val onGeometryResolved: (openUpward: Boolean, anchorRectInMenu: Rect) -> Unit
 ) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
@@ -87,7 +90,6 @@ private class CapsuleMorphPositionProvider(
         val spaceBelow = windowSize.height - anchorBounds.top - marginPx
         val spaceAbove = anchorBounds.bottom - marginPx
         val openUpward = spaceBelow < menuHeight && spaceAbove > spaceBelow
-        onDirectionResolved(openUpward)
 
         val rawX = if (layoutDirection == LayoutDirection.Ltr) {
             anchorBounds.right - popupContentSize.width + shadowPadPx
@@ -107,6 +109,13 @@ private class CapsuleMorphPositionProvider(
             marginPx - shadowPadPx,
             (windowSize.height - popupContentSize.height - marginPx + shadowPadPx).coerceAtLeast(marginPx - shadowPadPx)
         )
+        val anchorRectInMenu = Rect(
+            left = (anchorBounds.left - (x + shadowPadPx)).toFloat(),
+            top = (anchorBounds.top - (y + shadowPadPx)).toFloat(),
+            right = (anchorBounds.right - (x + shadowPadPx)).toFloat(),
+            bottom = (anchorBounds.bottom - (y + shadowPadPx)).toFloat()
+        )
+        onGeometryResolved(openUpward, anchorRectInMenu)
         return IntOffset(x, y)
     }
 }
@@ -160,6 +169,7 @@ fun <T> PayPingDropdownCapsule(
     var anchorSize by remember { mutableStateOf(IntSize.Zero) }
     var keepPopupMounted by remember { mutableStateOf(false) }
     var openUpward by remember { mutableStateOf(false) }
+    var anchorRectInMenu by remember { mutableStateOf<Rect?>(null) }
     var measuredMenuSize by remember { mutableStateOf(IntSize.Zero) }
     val morphProgress = remember { Animatable(0f) }
 
@@ -167,9 +177,19 @@ fun <T> PayPingDropdownCapsule(
         CapsuleMorphPositionProvider(
             marginPx = marginPx,
             shadowPadPx = shadowPadPx,
-            onDirectionResolved = { upward ->
+            onGeometryResolved = { upward, rect ->
                 if (openUpward != upward) {
                     openUpward = upward
+                }
+                val prev = anchorRectInMenu
+                if (
+                    prev == null ||
+                    abs(prev.left - rect.left) > 0.5f ||
+                    abs(prev.top - rect.top) > 0.5f ||
+                    abs(prev.right - rect.right) > 0.5f ||
+                    abs(prev.bottom - rect.bottom) > 0.5f
+                ) {
+                    anchorRectInMenu = rect
                 }
             }
         )
@@ -178,33 +198,32 @@ fun <T> PayPingDropdownCapsule(
     LaunchedEffect(expanded) {
         if (expanded) {
             keepPopupMounted = true
+            withFrameNanos { }
             morphProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = 280,
-                    easing = MorphExpandEasing
+                    durationMillis = 320,
+                    easing = LinearEasing
                 )
             )
         } else if (keepPopupMounted) {
             morphProgress.animateTo(
                 targetValue = 0f,
                 animationSpec = tween(
-                    durationMillis = 190,
-                    easing = FastOutLinearInEasing
+                    durationMillis = 230,
+                    easing = LinearEasing
                 )
             )
             keepPopupMounted = false
             measuredMenuSize = IntSize.Zero
+            anchorRectInMenu = null
         }
     }
 
     val progress = morphProgress.value
-    // Base capsule stays crisp with zero blank flash while the popup opens/closes.
-    val baseCapsuleAlpha = if (keepPopupMounted) {
-        ((0.45f - progress) / 0.30f).coerceIn(0f, 1f)
-    } else {
-        1f
-    }
+    val menuReady = measuredMenuSize.width > 0 && measuredMenuSize.height > 0
+    // Hide the resting capsule cleanly once the floating pill is mounted at its exact coordinates.
+    val baseCapsuleAlpha = if (keepPopupMounted && menuReady) 0f else 1f
 
     Box(modifier = modifier) {
         Surface(
@@ -264,23 +283,58 @@ fun <T> PayPingDropdownCapsule(
                 val anchorWPx = anchorSize.width.toFloat().coerceAtLeast(with(density) { 88.dp.toPx() })
                 val anchorHPx = anchorSize.height.toFloat().coerceAtLeast(with(density) { 40.dp.toPx() })
                 val openRadiusPx = with(density) { 16.dp.toPx() }
-                val closedRadiusPx = (anchorHPx / 2f).coerceAtLeast(with(density) { 22.dp.toPx() })
+                val closedRadiusPx = (anchorHPx / 2f).coerceAtLeast(with(density) { 20.dp.toPx() })
                 val borderStrokePx = with(density) { 1.dp.toPx() }
 
                 val menuWPx = measuredMenuSize.width.toFloat()
                 val menuHPx = measuredMenuSize.height.toFloat()
                 val ready = menuWPx > 0f && menuHPx > 0f
 
-                val leftPx = if (ready) lerp((menuWPx - anchorWPx).coerceAtLeast(0f), 0f, progress) else 0f
-                val topPx = if (ready && openUpward) lerp((menuHPx - anchorHPx).coerceAtLeast(0f), 0f, progress) else 0f
-                val rightPx = if (ready) menuWPx else 0f
-                val bottomPx = if (ready && !openUpward) lerp(anchorHPx, menuHPx, progress) else menuHPx
-                val radiusPx = lerp(closedRadiusPx, openRadiusPx, progress)
+                // Phase 1: capsule flies from its anchor rect straight to the center of the menu.
+                val flyT = (progress / 0.46f).coerceIn(0f, 1f)
+                val flyEased = FastOutSlowInEasing.transform(flyT)
+                // Phase 2: centered pill expands symmetrically outward into the full dropdown card.
+                val expandT = ((progress - 0.34f) / 0.66f).coerceIn(0f, 1f)
+                val expandEased = MorphExpandEasing.transform(expandT)
 
-                val bgAlpha = (progress * 1.6f).coerceIn(0f, 1f)
-                val contentAlpha = if (ready) ((progress - 0.12f) / 0.65f).coerceIn(0f, 1f) else 0f
-                val slideOffsetPx = with(density) { 6.dp.toPx() } * (1f - progress) * (if (openUpward) 1f else -1f)
-                val shadowColor = Color.Black.copy(alpha = 0.18f * progress)
+                val menuCx = menuWPx / 2f
+                val menuCy = menuHPx / 2f
+                val startRect = anchorRectInMenu ?: if (openUpward) {
+                    Rect(
+                        left = (menuWPx - anchorWPx).coerceAtLeast(0f),
+                        top = (menuHPx - anchorHPx).coerceAtLeast(0f),
+                        right = menuWPx,
+                        bottom = menuHPx
+                    )
+                } else {
+                    Rect(
+                        left = (menuWPx - anchorWPx).coerceAtLeast(0f),
+                        top = 0f,
+                        right = menuWPx,
+                        bottom = anchorHPx
+                    )
+                }
+                val startCx = (startRect.left + startRect.right) / 2f
+                val startCy = (startRect.top + startRect.bottom) / 2f
+                val startW = startRect.width.coerceAtLeast(1f)
+                val startH = startRect.height.coerceAtLeast(1f)
+
+                val curCx = if (ready) lerp(startCx, menuCx, flyEased) else 0f
+                val curCy = if (ready) lerp(startCy, menuCy, flyEased) else 0f
+                val curW = if (ready) lerp(startW, menuWPx, expandEased).coerceAtLeast(1f) else 0f
+                val curH = if (ready) lerp(startH, menuHPx, expandEased).coerceAtLeast(1f) else 0f
+
+                val leftPx = curCx - curW / 2f
+                val topPx = curCy - curH / 2f
+                val rightPx = curCx + curW / 2f
+                val bottomPx = curCy + curH / 2f
+                val maxSafeRadius = (minOf(curW, curH) / 2f).coerceAtLeast(0f)
+                val radiusPx = lerp(closedRadiusPx, openRadiusPx, expandEased).coerceAtMost(maxSafeRadius)
+
+                val bgAlpha = if (ready) (0.22f + 0.78f * flyEased).coerceIn(0f, 1f) else 0f
+                val flyingLabelAlpha = if (ready) (1f - (expandEased / 0.42f)).coerceIn(0f, 1f) else 0f
+                val contentAlpha = if (ready) ((expandEased - 0.18f) / 0.62f).coerceIn(0f, 1f) else 0f
+                val shadowColor = Color.Black.copy(alpha = 0.18f * flyEased)
 
                 val clipShape = MorphClipShape(
                     leftPx = leftPx,
@@ -300,10 +354,10 @@ fun <T> PayPingDropdownCapsule(
                             val rectH = (bottomPx - topPx).coerceAtLeast(0f)
                             val corner = CornerRadius(radiusPx, radiusPx)
 
-                            // Soft shadow painted purely in Compose so it expands cleanly with the capsule.
-                            if (progress > 0.02f) {
-                                val spread = 3.dp.toPx() * progress
-                                val yDrop = 3.dp.toPx() * progress
+                            // Soft shadow painted purely in Compose so it flies and expands with the capsule.
+                            if (flyEased > 0.02f) {
+                                val spread = 3.dp.toPx() * (0.35f + 0.65f * expandEased)
+                                val yDrop = 3.dp.toPx() * flyEased
                                 drawRoundRect(
                                     color = shadowColor,
                                     topLeft = Offset(leftPx - spread * 0.4f, topPx + yDrop - spread * 0.3f),
@@ -319,18 +373,12 @@ fun <T> PayPingDropdownCapsule(
                                 cornerRadius = corner
                             )
                             drawRoundRect(
-                                color = outlineColor.copy(alpha = 0.38f * progress),
+                                color = outlineColor.copy(alpha = 0.38f * flyEased),
                                 topLeft = Offset(leftPx, topPx),
                                 size = Size(rectW, rectH),
                                 cornerRadius = corner,
                                 style = Stroke(width = borderStrokePx)
                             )
-                        }
-                        .graphicsLayer {
-                            if (ready) {
-                                shape = clipShape
-                                clip = true
-                            }
                         }
                 ) {
                     Column(
@@ -343,8 +391,11 @@ fun <T> PayPingDropdownCapsule(
                                 }
                             }
                             .graphicsLayer {
+                                if (ready) {
+                                    shape = clipShape
+                                    clip = true
+                                }
                                 alpha = contentAlpha
-                                translationY = slideOffsetPx
                             }
                             .padding(vertical = 6.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -383,6 +434,46 @@ fun <T> PayPingDropdownCapsule(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
+                            }
+                        }
+                    }
+
+                    if (ready && flyingLabelAlpha > 0.01f) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .graphicsLayer {
+                                    translationX = curCx - menuCx
+                                    translationY = curCy - menuCy
+                                    alpha = flyingLabelAlpha
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(
+                                    start = if (compact) 12.dp else 16.dp,
+                                    end = if (compact) 8.dp else 12.dp
+                                )
+                            ) {
+                                Text(
+                                    text = activeLabel,
+                                    style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    fontFamily = selectedOption?.fontFamily,
+                                    color = normalTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.width(if (compact) 3.dp else 5.dp))
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(if (compact) 16.dp else 18.dp)
+                                        .graphicsLayer { rotationZ = 180f * expandEased }
+                                )
                             }
                         }
                     }

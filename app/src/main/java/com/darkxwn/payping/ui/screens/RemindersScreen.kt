@@ -78,15 +78,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -182,37 +179,51 @@ fun RemindersScreen(
                 animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
                 label = "createFabRotation"
             )
-            val manualProgress by animateFloatAsState(
+            var manualLabelVisible by remember { mutableStateOf(false) }
+            var templateLabelVisible by remember { mutableStateOf(false) }
+
+            LaunchedEffect(isCreateMenuExpanded) {
+                if (isCreateMenuExpanded) {
+                    kotlinx.coroutines.delay(130L)
+                    manualLabelVisible = true
+                    kotlinx.coroutines.delay(55L)
+                    templateLabelVisible = true
+                } else {
+                    manualLabelVisible = false
+                    templateLabelVisible = false
+                }
+            }
+
+            val manualFlyProgress by animateFloatAsState(
                 targetValue = if (isCreateMenuExpanded) 1f else 0f,
                 animationSpec = if (isCreateMenuExpanded) {
-                    tween(durationMillis = 340, easing = FastOutSlowInEasing)
+                    tween(durationMillis = 240, easing = FastOutSlowInEasing)
                 } else {
-                    tween(durationMillis = 220, easing = FastOutLinearInEasing)
+                    tween(durationMillis = 190, delayMillis = 60, easing = FastOutLinearInEasing)
                 },
-                label = "fabManualProgress"
+                label = "fabManualFlyProgress"
             )
-            val templateProgress by animateFloatAsState(
+            val templateFlyProgress by animateFloatAsState(
                 targetValue = if (isCreateMenuExpanded) 1f else 0f,
                 animationSpec = if (isCreateMenuExpanded) {
-                    tween(durationMillis = 360, delayMillis = 45, easing = FastOutSlowInEasing)
+                    tween(durationMillis = 260, delayMillis = 45, easing = FastOutSlowInEasing)
                 } else {
-                    tween(durationMillis = 210, easing = FastOutLinearInEasing)
+                    tween(durationMillis = 180, delayMillis = 60, easing = FastOutLinearInEasing)
                 },
-                label = "fabTemplateProgress"
+                label = "fabTemplateFlyProgress"
             )
-            val density = LocalDensity.current
 
             Box(
                 contentAlignment = Alignment.BottomEnd,
                 modifier = Modifier.padding(bottom = bottomBarClearance)
             ) {
-                if (templateProgress > 0.01f) {
+                if (templateFlyProgress > 0.005f) {
                     FabSpeedDialCapsule(
                         label = stringResource(R.string.create_from_template_title),
                         icon = Icons.AutoMirrored.Rounded.ListAlt,
-                        progress = templateProgress,
+                        flyProgress = templateFlyProgress,
+                        labelVisible = templateLabelVisible,
                         targetOffsetY = (-126).dp,
-                        density = density,
                         enabled = isCreateMenuExpanded,
                         onClick = {
                             isCreateMenuExpanded = false
@@ -220,13 +231,13 @@ fun RemindersScreen(
                         }
                     )
                 }
-                if (manualProgress > 0.01f) {
+                if (manualFlyProgress > 0.005f) {
                     FabSpeedDialCapsule(
                         label = stringResource(R.string.create_manual_title),
                         icon = Icons.Rounded.Edit,
-                        progress = manualProgress,
+                        flyProgress = manualFlyProgress,
+                        labelVisible = manualLabelVisible,
                         targetOffsetY = (-68).dp,
-                        density = density,
                         enabled = isCreateMenuExpanded,
                         onClick = {
                             isCreateMenuExpanded = false
@@ -1034,50 +1045,17 @@ private fun EmptyRemindersState(onAddClick: () -> Unit) {
 private fun FabSpeedDialCapsule(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    progress: Float,
+    flyProgress: Float,
+    labelVisible: Boolean,
     targetOffsetY: Dp,
-    density: androidx.compose.ui.unit.Density,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    // Phase 1: capsule shoots upward from behind the '+' FAB.
-    val flyT = (progress / 0.52f).coerceIn(0f, 1f)
-    // Phase 2: circular icon capsule unfolds horizontally into the full labeled button.
-    val unfoldT = ((progress - 0.36f) / 0.64f).coerceIn(0f, 1f)
-    val labelAlpha = ((progress - 0.48f) / 0.52f).coerceIn(0f, 1f)
-    val baseCapsuleSize = 48.dp
-    val shiftYPx = with(density) { (targetOffsetY * flyT).toPx() }
-    val scale = 0.45f + 0.55f * flyT
-
-    var fullWidthPx by remember { mutableStateOf(0) }
-    val fullWidthDp = with(density) { fullWidthPx.toDp() }.coerceAtLeast(baseCapsuleSize)
-    val animatedWidthDp = lerp(baseCapsuleSize, fullWidthDp, unfoldT)
-
-    // Hidden measurement pass once so horizontal unfolding uses the exact final button width.
-    if (fullWidthPx == 0) {
-        Box(
-            modifier = Modifier
-                .alpha(0f)
-                .onSizeChanged { fullWidthPx = it.width }
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .height(baseCapsuleSize)
-                    .padding(horizontal = 16.dp)
-            ) {
-                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(22.dp))
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-        }
-    }
+    val density = LocalDensity.current
+    val clampedFly = flyProgress.coerceIn(0f, 1f)
+    val shiftYPx = with(density) { (targetOffsetY * clampedFly).toPx() }
+    val scale = 0.5f + 0.5f * clampedFly
+    val pillAlpha = (clampedFly * 1.8f).coerceIn(0f, 1f)
 
     Surface(
         onClick = onClick,
@@ -1085,39 +1063,50 @@ private fun FabSpeedDialCapsule(
         shape = RoundedCornerShape(100.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shadowElevation = (6.dp * flyT),
+        shadowElevation = 4.dp,
         modifier = Modifier
+            .padding(end = 4.dp)
             .graphicsLayer {
                 translationY = shiftYPx
                 scaleX = scale
                 scaleY = scale
-                alpha = (progress * 1.9f).coerceIn(0f, 1f)
+                alpha = pillAlpha
             }
-            .height(baseCapsuleSize)
-            .width(if (fullWidthPx > 0) animatedWidthDp else baseCapsuleSize)
+            .height(48.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (unfoldT < 0.15f) Arrangement.Center else Arrangement.Start,
             modifier = Modifier
-                .height(baseCapsuleSize)
-                .padding(horizontal = lerp(13.dp, 16.dp, unfoldT))
+                .height(48.dp)
+                .padding(horizontal = 13.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 modifier = Modifier.size(22.dp)
             )
-            if (unfoldT > 0.05f) {
-                Spacer(modifier = Modifier.width(10.dp * unfoldT))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.alpha(labelAlpha)
-                )
+            AnimatedVisibility(
+                visible = labelVisible,
+                enter = expandHorizontally(
+                    expandFrom = Alignment.End,
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(durationMillis = 170, delayMillis = 40)),
+                exit = shrinkHorizontally(
+                    shrinkTowards = Alignment.End,
+                    animationSpec = tween(durationMillis = 130, easing = FastOutLinearInEasing)
+                ) + fadeOut(animationSpec = tween(durationMillis = 100))
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
             }
         }
     }

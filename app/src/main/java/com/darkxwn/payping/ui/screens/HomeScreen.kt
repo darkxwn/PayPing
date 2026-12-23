@@ -686,11 +686,11 @@ private fun HomeReorderableWidgetSlot(
             targetValue = 0.55f,
             animationSpec = infiniteRepeatable(
                 animation = tween(
-                    durationMillis = 190 + (wobbleIndex % 3) * 28,
+                    durationMillis = 265 + (wobbleIndex % 3) * 35,
                     easing = FastOutSlowInEasing
                 ),
                 repeatMode = RepeatMode.Reverse,
-                initialStartOffset = StartOffset((wobbleIndex * 65) % 160)
+                initialStartOffset = StartOffset((wobbleIndex * 85) % 210)
             ),
             label = "widgetWobbleAngle"
         )
