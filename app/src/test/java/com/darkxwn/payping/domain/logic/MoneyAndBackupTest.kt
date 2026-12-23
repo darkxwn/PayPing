@@ -187,7 +187,9 @@ class MoneyAndBackupTest {
                 HomeWidgetType.SUMMARY,
                 HomeWidgetType.CATEGORY_CHART,
                 HomeWidgetType.DAILY_CHART,
-                HomeWidgetType.PAST_DAILY_CHART
+                HomeWidgetType.PAST_DAILY_CHART,
+                HomeWidgetType.PAST_SUMMARY,
+                HomeWidgetType.UPCOMING_LIST
             ),
             homeHiddenWidgets = setOf(HomeWidgetType.PAST_DAILY_CHART)
         )
@@ -334,7 +336,9 @@ class MoneyAndBackupTest {
                 HomeWidgetType.CALENDAR,
                 HomeWidgetType.DAILY_CHART,
                 HomeWidgetType.PAST_DAILY_CHART,
-                HomeWidgetType.CATEGORY_CHART
+                HomeWidgetType.CATEGORY_CHART,
+                HomeWidgetType.PAST_SUMMARY,
+                HomeWidgetType.UPCOMING_LIST
             ),
             HomeWidgetType.DEFAULT_ORDER
         )
@@ -348,13 +352,22 @@ class MoneyAndBackupTest {
                 HomeWidgetType.SUMMARY,
                 HomeWidgetType.CALENDAR,
                 HomeWidgetType.DAILY_CHART,
-                HomeWidgetType.PAST_DAILY_CHART
+                HomeWidgetType.PAST_DAILY_CHART,
+                HomeWidgetType.PAST_SUMMARY,
+                HomeWidgetType.UPCOMING_LIST
             ),
             HomeWidgetType.decode("CATEGORY_CHART,UNKNOWN,SUMMARY,CATEGORY_CHART")
         )
         assertEquals(
             setOf(HomeWidgetType.CALENDAR, HomeWidgetType.CATEGORY_CHART),
             HomeWidgetType.decodeSet("CALENDAR,UNKNOWN,CATEGORY_CHART")
+        )
+        assertEquals(
+            setOf(HomeWidgetType.PAST_SUMMARY, HomeWidgetType.UPCOMING_LIST),
+            HomeWidgetType.decodeHiddenWithOptionalDefaults(
+                rawOrder = "SUMMARY,CALENDAR,DAILY_CHART,PAST_DAILY_CHART,CATEGORY_CHART",
+                rawHidden = ""
+            )
         )
     }
 

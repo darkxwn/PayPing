@@ -473,6 +473,11 @@
     <string name="home_widget_daily_chart">Предстоящие траты</string>
     <string name="home_widget_past_daily_chart">Прошедшие траты</string>
     <string name="home_widget_category_chart">Расходы по категориям</string>
+    <string name="home_widget_past_summary">Потрачено</string>
+    <string name="home_widget_upcoming_list">Ближайшие списания</string>
+    <string name="summary_spent_last_7_days">За 7 дней</string>
+    <string name="summary_spent_this_month">За месяц</string>
+    <string name="home_upcoming_list_empty">Нет ближайших списаний</string>
     <string name="home_past_chart_title">Прошедшие траты</string>
     <string name="home_past_chart_empty">В выбранном периоде оплат ещё не было</string>
     <string name="security_section_danger">Сброс данных</string>

@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Snooze
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -288,7 +287,7 @@ fun ReminderDetailScreen(
                         modifier = Modifier.size(50.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Snooze,
+                            imageVector = Icons.Rounded.Schedule,
                             contentDescription = stringResource(R.string.action_snooze),
                             modifier = Modifier.size(22.dp)
                         )

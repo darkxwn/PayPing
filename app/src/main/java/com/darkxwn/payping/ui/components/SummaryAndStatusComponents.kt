@@ -35,6 +35,7 @@ import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.logic.CurrencyTotal
 import com.darkxwn.payping.domain.logic.MoneyFormat
 import com.darkxwn.payping.domain.logic.ReminderSummary
+import com.darkxwn.payping.domain.logic.SpentSummary
 import com.darkxwn.payping.domain.model.PeriodUnit
 import com.darkxwn.payping.domain.model.RecurrenceType
 import com.darkxwn.payping.domain.update.AppReleaseInfo
@@ -256,6 +257,36 @@ fun SummaryOverviewCards(
                 )
             }
         }
+    }
+}
+
+@Composable
+fun SpentSummaryCards(
+    summary: SpentSummary,
+    defaultCurrencyCode: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Max),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SummarySplitCard(
+            label = stringResource(R.string.summary_spent_last_7_days),
+            totals = summary.last7DaysTotals,
+            defaultCurrencyCode = defaultCurrencyCode,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        )
+        SummarySplitCard(
+            label = stringResource(R.string.summary_spent_this_month),
+            totals = summary.thisMonthTotals,
+            defaultCurrencyCode = defaultCurrencyCode,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        )
     }
 }
 

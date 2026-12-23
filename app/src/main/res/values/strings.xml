@@ -473,6 +473,11 @@
     <string name="home_widget_daily_chart">Upcoming expenses</string>
     <string name="home_widget_past_daily_chart">Past expenses</string>
     <string name="home_widget_category_chart">Expenses by category</string>
+    <string name="home_widget_past_summary">Spent</string>
+    <string name="home_widget_upcoming_list">Upcoming payments</string>
+    <string name="summary_spent_last_7_days">Last 7 days</string>
+    <string name="summary_spent_this_month">This month</string>
+    <string name="home_upcoming_list_empty">No upcoming payments</string>
     <string name="home_past_chart_title">Past expenses</string>
     <string name="home_past_chart_empty">No payments recorded in this period</string>
     <string name="security_section_danger">Data reset</string>

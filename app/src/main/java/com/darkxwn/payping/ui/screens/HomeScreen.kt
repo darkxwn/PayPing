@@ -128,6 +128,7 @@ import com.darkxwn.payping.ui.MainUiState
 import com.darkxwn.payping.ui.components.NotificationPermissionBanner
 import com.darkxwn.payping.ui.components.PayPingSegmentedControl
 import com.darkxwn.payping.ui.components.PaymentBadgeAvatar
+import com.darkxwn.payping.ui.components.SpentSummaryCards
 import com.darkxwn.payping.ui.components.SummaryOverviewCards
 import com.darkxwn.payping.ui.components.UpdateAvailableBanner
 import com.darkxwn.payping.ui.components.formatLocalDate
@@ -193,6 +194,25 @@ fun HomeScreen(
     }
     val selectedDayHistory = remember(historyByDate, selectedDate) {
         historyByDate[selectedDate].orEmpty()
+    }
+    val spentSummary = remember(uiState.history, today, uiState.settings.defaultCurrencyCode) {
+        ReminderPlanner.calculateSpentSummary(
+            history = uiState.history,
+            today = today,
+            defaultCurrencyCode = uiState.settings.defaultCurrencyCode
+        )
+    }
+    val upcomingListReminders = remember(uiState.reminders) {
+        uiState.reminders
+            .sortedWith(
+                compareBy<PaymentReminder>(
+                    { it.dueDate },
+                    { it.notifyHour },
+                    { it.notifyMinute },
+                    { it.title.lowercase() }
+                )
+            )
+            .take(5)
     }
 
     val persistedOrder = remember(uiState.settings.homeWidgetOrder) {
@@ -425,6 +445,19 @@ fun HomeScreen(
                     language = uiState.settings.language
                 )
             }
+            HomeWidgetType.PAST_SUMMARY -> {
+                SpentSummaryCards(
+                    summary = spentSummary,
+                    defaultCurrencyCode = uiState.settings.defaultCurrencyCode
+                )
+            }
+            HomeWidgetType.UPCOMING_LIST -> {
+                UpcomingPaymentsWidgetCard(
+                    reminders = upcomingListReminders,
+                    today = today,
+                    onReminderClick = onReminderClick
+                )
+            }
         }
     }
 
@@ -593,6 +626,8 @@ fun HomeScreen(
                                         HomeWidgetType.DAILY_CHART -> R.string.home_widget_daily_chart
                                         HomeWidgetType.PAST_DAILY_CHART -> R.string.home_widget_past_daily_chart
                                         HomeWidgetType.CATEGORY_CHART -> R.string.home_widget_category_chart
+                                        HomeWidgetType.PAST_SUMMARY -> R.string.home_widget_past_summary
+                                        HomeWidgetType.UPCOMING_LIST -> R.string.home_widget_upcoming_list
                                     }
                                     AvailableWidgetPreviewCard(
                                         title = stringResource(titleRes),
@@ -650,11 +685,11 @@ private fun HomeReorderableWidgetSlot(
             targetValue = 0.55f,
             animationSpec = infiniteRepeatable(
                 animation = tween(
-                    durationMillis = 290 + (wobbleIndex % 3) * 40,
+                    durationMillis = 190 + (wobbleIndex % 3) * 28,
                     easing = FastOutSlowInEasing
                 ),
                 repeatMode = RepeatMode.Reverse,
-                initialStartOffset = StartOffset((wobbleIndex * 95) % 240)
+                initialStartOffset = StartOffset((wobbleIndex * 65) % 160)
             ),
             label = "widgetWobbleAngle"
         )
@@ -1967,6 +2002,73 @@ private fun HomeDayPaymentCard(
                 fontWeight = FontWeight.Bold,
                 color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
             )
+        }
+    }
+}
+
+@Composable
+private fun UpcomingPaymentsWidgetCard(
+    reminders: List<PaymentReminder>,
+    today: LocalDate,
+    onReminderClick: (Long) -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        shape = RoundedCornerShape(22.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.home_widget_upcoming_list),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                if (reminders.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = reminders.size.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+
+            if (reminders.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.home_upcoming_list_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    reminders.forEach { reminder ->
+                        HomeDayPaymentCard(
+                            reminder = reminder,
+                            today = today,
+                            onClick = { onReminderClick(reminder.id) }
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -691,7 +691,6 @@ private fun AboutUpdateCard(
                                         onExpandedChange = { versionMenuExpanded = it },
                                         enabled = !updateState.isDownloading,
                                         labelOverride = stringResource(R.string.update_version_label),
-                                        capsuleColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
                                         compact = true
                                     )
                                 }

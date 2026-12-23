@@ -29,6 +29,11 @@ data class ReminderSummary(
     val overdueCount: Int
 )
 
+data class SpentSummary(
+    val last7DaysTotals: List<CurrencyTotal>,
+    val thisMonthTotals: List<CurrencyTotal>
+)
+
 enum class ChartPeriod {
     WEEK,
     MONTH,
@@ -204,6 +209,33 @@ object ReminderPlanner {
             entries = entries,
             totalMinor = totalMinor,
             maxDailyMinor = maxDailyMinor
+        )
+    }
+
+    fun calculateSpentSummary(
+        history: List<PaymentHistory>,
+        today: LocalDate,
+        defaultCurrencyCode: String
+    ): SpentSummary {
+        val last7Start = today.minusDays(6)
+        val monthStart = today.withDayOfMonth(1)
+
+        fun aggregate(start: LocalDate): List<CurrencyTotal> = history
+            .filter { item ->
+                item.amountMinor > 0L &&
+                    !item.dueDate.isBefore(start) &&
+                    !item.dueDate.isAfter(today)
+            }
+            .groupBy { it.currencyCode }
+            .map { (code, items) -> CurrencyTotal(code, items.sumOf { it.amountMinor }) }
+            .sortedWith(
+                compareBy<CurrencyTotal> { !it.currencyCode.equals(defaultCurrencyCode, ignoreCase = true) }
+                    .thenBy { it.currencyCode }
+            )
+
+        return SpentSummary(
+            last7DaysTotals = aggregate(last7Start),
+            thisMonthTotals = aggregate(monthStart)
         )
     }
 

@@ -307,15 +307,24 @@ enum class HomeWidgetType {
     CALENDAR,
     DAILY_CHART,
     PAST_DAILY_CHART,
-    CATEGORY_CHART;
+    CATEGORY_CHART,
+    PAST_SUMMARY,
+    UPCOMING_LIST;
 
     companion object {
+        val DEFAULT_OPTIONAL: Set<HomeWidgetType> = setOf(
+            PAST_SUMMARY,
+            UPCOMING_LIST
+        )
+
         val DEFAULT_ORDER: List<HomeWidgetType> = listOf(
             SUMMARY,
             CALENDAR,
             DAILY_CHART,
             PAST_DAILY_CHART,
-            CATEGORY_CHART
+            CATEGORY_CHART,
+            PAST_SUMMARY,
+            UPCOMING_LIST
         )
 
         fun normalizeOrder(order: List<HomeWidgetType>): List<HomeWidgetType> {
@@ -348,6 +357,25 @@ enum class HomeWidgetType {
                     entries.firstOrNull { it.name.equals(trimmed, ignoreCase = true) }
                 }
                 .toSet()
+        }
+
+        fun decodeHiddenWithOptionalDefaults(
+            rawOrder: String?,
+            rawHidden: String?
+        ): Set<HomeWidgetType> {
+            val savedHidden = decodeSet(rawHidden)
+            val presentInOrder = if (rawOrder.isNullOrBlank()) {
+                emptySet()
+            } else {
+                rawOrder.split(',')
+                    .mapNotNull { token ->
+                        val trimmed = token.trim()
+                        entries.firstOrNull { it.name.equals(trimmed, ignoreCase = true) }
+                    }
+                    .toSet()
+            }
+            val missingOptional = DEFAULT_OPTIONAL.filterNot { it in presentInOrder }.toSet()
+            return savedHidden + missingOptional
         }
     }
 }
@@ -385,5 +413,5 @@ data class AppSettings(
     val quietHoursBehavior: QuietHoursBehavior = QuietHoursBehavior.AFTER,
     val quietHoursOffsetMinutes: Int = 0,
     val homeWidgetOrder: List<HomeWidgetType> = HomeWidgetType.DEFAULT_ORDER,
-    val homeHiddenWidgets: Set<HomeWidgetType> = emptySet()
+    val homeHiddenWidgets: Set<HomeWidgetType> = HomeWidgetType.DEFAULT_OPTIONAL
 )

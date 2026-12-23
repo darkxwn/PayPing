@@ -363,9 +363,10 @@ object BackupSerializer {
                 homeWidgetOrder = HomeWidgetType.normalizeOrder(
                     dto.homeWidgetOrder.mapNotNull { enumValueOrNull<HomeWidgetType>(it) }
                 ),
-                homeHiddenWidgets = dto.homeHiddenWidgets
-                    .mapNotNull { enumValueOrNull<HomeWidgetType>(it) }
-                    .toSet()
+                homeHiddenWidgets = HomeWidgetType.decodeHiddenWithOptionalDefaults(
+                    rawOrder = dto.homeWidgetOrder.joinToString(","),
+                    rawHidden = dto.homeHiddenWidgets.joinToString(",")
+                )
             )
         }
 

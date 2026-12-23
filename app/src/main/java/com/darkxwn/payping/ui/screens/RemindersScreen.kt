@@ -3,7 +3,9 @@ package com.darkxwn.payping.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -82,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.logic.MoneyFormat
 import com.darkxwn.payping.domain.model.AppLanguage
@@ -817,6 +820,7 @@ private fun ReminderCard(
                         } else {
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                         },
+                        animationSpec = tween(durationMillis = 180),
                         label = "splitDoneLeftBg"
                     )
                     val leftFg by animateColorAsState(
@@ -825,8 +829,18 @@ private fun ReminderCard(
                         } else {
                             MaterialTheme.colorScheme.primary
                         },
+                        animationSpec = tween(durationMillis = 180),
                         label = "splitDoneLeftFg"
                     )
+                    val expandProgress by animateFloatAsState(
+                        targetValue = if (isConfirmingDone) 1f else 0f,
+                        animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+                        label = "splitDoneExpand"
+                    )
+                    val hasSnooze = onSnoozeClick != null
+                    val totalWidth = if (hasSnooze) 89.dp else 44.dp
+                    val expandedWidth = if (hasSnooze) lerp(44.dp, totalWidth, expandProgress) else totalWidth
+
                     Surface(
                         shape = RoundedCornerShape(100.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -839,60 +853,59 @@ private fun ReminderCard(
                             }
                         )
                     ) {
-                        Row(
+                        Box(
                             modifier = Modifier
+                                .width(totalWidth)
                                 .height(38.dp)
-                                .animateContentSize(),
-                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .height(38.dp)
-                                    .background(leftBg)
-                                    .clickable(onClick = onDoneClick)
-                                    .padding(horizontal = if (isConfirmingDone) 12.dp else 13.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = if (isConfirmingDone) Icons.Rounded.DoneAll else Icons.Rounded.Check,
-                                    contentDescription = stringResource(R.string.action_mark_done),
-                                    tint = leftFg,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                if (isConfirmingDone) {
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = stringResource(R.string.action_mark_done),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = leftFg,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(38.dp)
-                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                            )
-                            if (onSnoozeClick != null) {
+                            if (hasSnooze) {
                                 Box(
                                     modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .width(1.dp)
+                                        .height(38.dp)
+                                        .background(
+                                            MaterialTheme.colorScheme.outlineVariant.copy(
+                                                alpha = 0.55f * (1f - expandProgress)
+                                            )
+                                        )
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
                                         .width(44.dp)
                                         .height(38.dp)
-                                        .clickable(onClick = onSnoozeClick),
+                                        .clickable(enabled = !isConfirmingDone, onClick = onSnoozeClick!!),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Schedule,
                                         contentDescription = stringResource(R.string.action_snooze),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                            alpha = (1f - expandProgress * 1.4f).coerceIn(0f, 1f)
+                                        ),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .width(expandedWidth)
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(100.dp))
+                                    .background(leftBg)
+                                    .clickable(onClick = onDoneClick),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isConfirmingDone) Icons.Rounded.DoneAll else Icons.Rounded.Check,
+                                    contentDescription = stringResource(
+                                        if (isConfirmingDone) R.string.action_confirm_done else R.string.action_mark_done
+                                    ),
+                                    tint = leftFg,
+                                    modifier = Modifier.size(19.dp)
+                                )
                             }
                         }
                     }

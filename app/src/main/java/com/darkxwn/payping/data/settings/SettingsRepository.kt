@@ -111,7 +111,10 @@ class SettingsRepository(private val context: Context) {
         val quietHoursBehavior = enumOrDefault(prefs[Keys.QUIET_HOURS_BEHAVIOR], QuietHoursBehavior.AFTER)
         val quietHoursOffsetMinutes = (prefs[Keys.QUIET_HOURS_OFFSET_MINUTES] ?: 0).coerceIn(0, 360)
         val homeWidgetOrder = HomeWidgetType.decode(prefs[Keys.HOME_WIDGET_ORDER])
-        val homeHiddenWidgets = HomeWidgetType.decodeSet(prefs[Keys.HOME_HIDDEN_WIDGETS])
+        val homeHiddenWidgets = HomeWidgetType.decodeHiddenWithOptionalDefaults(
+            rawOrder = prefs[Keys.HOME_WIDGET_ORDER],
+            rawHidden = prefs[Keys.HOME_HIDDEN_WIDGETS]
+        )
 
         AppSettings(
             language = language,

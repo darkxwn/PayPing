@@ -63,7 +63,7 @@ data class PayPingDropdownOption<T>(
     val fontFamily: FontFamily? = null
 )
 
-private class TopEndAnchorPositionProvider(
+private class CenterAnchorPositionProvider(
     private val marginPx: Int
 ) : PopupPositionProvider {
     override fun calculatePosition(
@@ -72,16 +72,14 @@ private class TopEndAnchorPositionProvider(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize
     ): IntOffset {
-        val rawX = if (layoutDirection == LayoutDirection.Ltr) {
-            anchorBounds.right - popupContentSize.width
-        } else {
-            anchorBounds.left
-        }
+        val anchorCenterX = (anchorBounds.left + anchorBounds.right) / 2
+        val anchorCenterY = (anchorBounds.top + anchorBounds.bottom) / 2
+        val rawX = anchorCenterX - popupContentSize.width / 2
+        val rawY = anchorCenterY - popupContentSize.height / 2
         val x = rawX.coerceIn(
             marginPx,
             (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
         )
-        val rawY = anchorBounds.top
         val y = rawY.coerceIn(
             marginPx,
             (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
@@ -91,8 +89,8 @@ private class TopEndAnchorPositionProvider(
 }
 
 /**
- * Displays the selected option inside a background-tinted capsule that smoothly morphs
- * into the full dropdown menu when tapped.
+ * Displays the selected option inside a capsule matching its parent background that smoothly
+ * expands from its center into the full dropdown menu when tapped.
  */
 @Composable
 fun <T> PayPingDropdownCapsule(
@@ -104,13 +102,13 @@ fun <T> PayPingDropdownCapsule(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     labelOverride: String? = null,
-    capsuleColor: Color = MaterialTheme.colorScheme.background,
+    capsuleColor: Color = Color.Transparent,
     menuColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     compact: Boolean = false
 ) {
     val density = LocalDensity.current
     val marginPx = with(density) { 8.dp.roundToPx() }
-    val positionProvider = remember(marginPx) { TopEndAnchorPositionProvider(marginPx) }
+    val positionProvider = remember(marginPx) { CenterAnchorPositionProvider(marginPx) }
 
     val selectedOption = options.firstOrNull { it.value == selected }
     val activeLabel = labelOverride ?: selectedOption?.label.orEmpty()
@@ -125,7 +123,7 @@ fun <T> PayPingDropdownCapsule(
             morphProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = 240,
+                    durationMillis = 260,
                     easing = FastOutSlowInEasing
                 )
             )
@@ -133,7 +131,7 @@ fun <T> PayPingDropdownCapsule(
             morphProgress.animateTo(
                 targetValue = 0f,
                 animationSpec = tween(
-                    durationMillis = 175,
+                    durationMillis = 190,
                     easing = FastOutLinearInEasing
                 )
             )
@@ -142,6 +140,11 @@ fun <T> PayPingDropdownCapsule(
     }
 
     val progress = morphProgress.value
+    val baseCapsuleAlpha = if (keepPopupMounted) {
+        ((0.50f - progress) / 0.35f).coerceIn(0f, 1f)
+    } else {
+        1f
+    }
 
     Box(modifier = modifier) {
         Surface(
@@ -149,7 +152,7 @@ fun <T> PayPingDropdownCapsule(
             color = capsuleColor,
             modifier = Modifier
                 .onSizeChanged { anchorSize = it }
-                .alpha(if (keepPopupMounted) (1f - progress * 2.5f).coerceIn(0f, 1f) else 1f)
+                .alpha(baseCapsuleAlpha)
                 .clip(RoundedCornerShape(50))
                 .clickable(
                     enabled = enabled,
@@ -159,10 +162,10 @@ fun <T> PayPingDropdownCapsule(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(
-                    start = if (compact) 10.dp else 12.dp,
-                    end = if (compact) 6.dp else 8.dp,
-                    top = if (compact) 4.dp else 6.dp,
-                    bottom = if (compact) 4.dp else 6.dp
+                    start = if (compact) 12.dp else 16.dp,
+                    end = if (compact) 8.dp else 12.dp,
+                    top = if (compact) 6.dp else 10.dp,
+                    bottom = if (compact) 6.dp else 10.dp
                 )
             ) {
                 Text(
@@ -174,7 +177,7 @@ fun <T> PayPingDropdownCapsule(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.width(if (compact) 2.dp else 4.dp))
+                Spacer(modifier = Modifier.width(if (compact) 3.dp else 5.dp))
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
@@ -192,14 +195,18 @@ fun <T> PayPingDropdownCapsule(
                 onDismissRequest = { onExpandedChange(false) },
                 properties = PopupProperties(focusable = true)
             ) {
-                val anchorW = with(density) { anchorSize.width.toDp() }.coerceAtLeast(72.dp)
-                val anchorH = with(density) { anchorSize.height.toDp() }.coerceAtLeast(32.dp)
-                val cornerDp = lerp(anchorH / 2f, 16.dp, progress)
-                val bgColor = lerp(capsuleColor, menuColor, progress)
-                val contentAlpha = ((progress - 0.14f) / 0.86f).coerceIn(0f, 1f)
-                val scaleX = 1f - (1f - (anchorW.value / 180f).coerceIn(0.45f, 1f)) * (1f - progress) * 0.25f
+                val anchorW = with(density) { anchorSize.width.toDp() }.coerceAtLeast(88.dp)
+                val anchorH = with(density) { anchorSize.height.toDp() }.coerceAtLeast(40.dp)
+                val closedCornerDp = (anchorH / 2f).coerceAtLeast(22.dp)
+                val cornerDp = lerp(closedCornerDp, 16.dp, progress)
+                val bgColor = if (capsuleColor == Color.Transparent) {
+                    menuColor.copy(alpha = (progress * 1.45f).coerceIn(0f, 1f))
+                } else {
+                    lerp(capsuleColor, menuColor, progress)
+                }
+                val contentAlpha = ((progress - 0.12f) / 0.70f).coerceIn(0f, 1f)
 
-                // Measure full natural menu dimensions and smoothly morph the container from capsule bounds.
+                // Measure full natural menu dimensions and smoothly expand from center of capsule bounds.
                 var measuredMenuSize by remember { mutableStateOf(IntSize.Zero) }
                 val targetW = with(density) { measuredMenuSize.width.toDp() }
                 val targetH = with(density) { measuredMenuSize.height.toDp() }
@@ -219,14 +226,12 @@ fun <T> PayPingDropdownCapsule(
                     modifier = Modifier
                         .padding(vertical = 2.dp)
                         .graphicsLayer {
-                            this.scaleX = if (morphReady) 1f else scaleX
                             shadowElevation = with(density) { (progress * 8.dp.toPx()) }
                             shape = containerShape
                             clip = true
                         }
                         .background(bgColor, containerShape)
                 ) {
-                    // Hidden layout pass holder guarantees exact target size on first frame.
                     Surface(
                         color = Color.Transparent,
                         shape = containerShape,
@@ -238,7 +243,7 @@ fun <T> PayPingDropdownCapsule(
                     ) {
                         Box(
                             modifier = Modifier
-                                .wrapContentSize(align = Alignment.TopEnd, unbounded = true)
+                                .wrapContentSize(align = Alignment.Center, unbounded = true)
                                 .graphicsLayer { alpha = contentAlpha }
                         ) {
                             Column(
