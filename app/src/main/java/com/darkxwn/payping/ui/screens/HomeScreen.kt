@@ -678,7 +678,8 @@ private fun HomeReorderableWidgetSlot(
         label = "homeWidgetScale"
     )
 
-    val wobbleRotation = if (isEditingWidgets && !isDragged) {
+    val density = LocalDensity.current
+    val (wobbleRotation, floatXPx, floatYPx) = if (isEditingWidgets && !isDragged) {
         val infiniteTransition = rememberInfiniteTransition(label = "widgetWobble")
         val angle by infiniteTransition.animateFloat(
             initialValue = -0.55f,
@@ -693,9 +694,35 @@ private fun HomeReorderableWidgetSlot(
             ),
             label = "widgetWobbleAngle"
         )
-        angle
+        val driftYDp by infiniteTransition.animateFloat(
+            initialValue = -2.2f,
+            targetValue = 2.2f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = 1150 + (wobbleIndex % 3) * 140,
+                    easing = FastOutSlowInEasing
+                ),
+                repeatMode = RepeatMode.Reverse,
+                initialStartOffset = StartOffset((wobbleIndex * 310) % 900)
+            ),
+            label = "widgetFloatY"
+        )
+        val driftXDp by infiniteTransition.animateFloat(
+            initialValue = -1.2f,
+            targetValue = 1.2f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = 1420 + (wobbleIndex % 3) * 160,
+                    easing = FastOutSlowInEasing
+                ),
+                repeatMode = RepeatMode.Reverse,
+                initialStartOffset = StartOffset((wobbleIndex * 430) % 1000)
+            ),
+            label = "widgetFloatX"
+        )
+        Triple(angle, with(density) { driftXDp.dp.toPx() }, with(density) { driftYDp.dp.toPx() })
     } else {
-        0f
+        Triple(0f, 0f, 0f)
     }
 
     val blockClicksSource = remember { MutableInteractionSource() }
@@ -709,7 +736,8 @@ private fun HomeReorderableWidgetSlot(
                 onHeightChanged(coords.size.height.toFloat())
             }
             .graphicsLayer {
-                translationY = if (isDragged) dragOffsetY else 0f
+                translationX = if (isDragged) 0f else floatXPx
+                translationY = if (isDragged) dragOffsetY else floatYPx
                 scaleX = dragScale
                 scaleY = dragScale
                 rotationZ = wobbleRotation

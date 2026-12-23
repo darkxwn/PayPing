@@ -1,10 +1,9 @@
 package com.darkxwn.payping.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -37,21 +35,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
@@ -63,8 +70,12 @@ data class PayPingDropdownOption<T>(
     val fontFamily: FontFamily? = null
 )
 
-private class CenterAnchorPositionProvider(
-    private val marginPx: Int
+private val MorphExpandEasing = CubicBezierEasing(0.18f, 0f, 0f, 1f)
+
+private class CapsuleMorphPositionProvider(
+    private val marginPx: Int,
+    private val shadowPadPx: Int,
+    private val onDirectionResolved: (openUpward: Boolean) -> Unit
 ) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
@@ -72,25 +83,57 @@ private class CenterAnchorPositionProvider(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize
     ): IntOffset {
-        val anchorCenterX = (anchorBounds.left + anchorBounds.right) / 2
-        val anchorCenterY = (anchorBounds.top + anchorBounds.bottom) / 2
-        val rawX = anchorCenterX - popupContentSize.width / 2
-        val rawY = anchorCenterY - popupContentSize.height / 2
+        val menuHeight = (popupContentSize.height - shadowPadPx * 2).coerceAtLeast(1)
+        val spaceBelow = windowSize.height - anchorBounds.top - marginPx
+        val spaceAbove = anchorBounds.bottom - marginPx
+        val openUpward = spaceBelow < menuHeight && spaceAbove > spaceBelow
+        onDirectionResolved(openUpward)
+
+        val rawX = if (layoutDirection == LayoutDirection.Ltr) {
+            anchorBounds.right - popupContentSize.width + shadowPadPx
+        } else {
+            anchorBounds.left - shadowPadPx
+        }
         val x = rawX.coerceIn(
-            marginPx,
-            (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
+            marginPx - shadowPadPx,
+            (windowSize.width - popupContentSize.width - marginPx + shadowPadPx).coerceAtLeast(marginPx - shadowPadPx)
         )
+        val rawY = if (openUpward) {
+            anchorBounds.bottom - popupContentSize.height + shadowPadPx
+        } else {
+            anchorBounds.top - shadowPadPx
+        }
         val y = rawY.coerceIn(
-            marginPx,
-            (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
+            marginPx - shadowPadPx,
+            (windowSize.height - popupContentSize.height - marginPx + shadowPadPx).coerceAtLeast(marginPx - shadowPadPx)
         )
         return IntOffset(x, y)
     }
 }
 
+private class MorphClipShape(
+    private val leftPx: Float,
+    private val topPx: Float,
+    private val rightPx: Float,
+    private val bottomPx: Float,
+    private val radiusPx: Float
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline = Outline.Rounded(
+        RoundRect(
+            rect = Rect(left = leftPx, top = topPx, right = rightPx, bottom = bottomPx),
+            cornerRadius = CornerRadius(radiusPx, radiusPx)
+        )
+    )
+}
+
 /**
  * Displays the selected option inside a capsule matching its parent background that smoothly
- * expands from its center into the full dropdown menu when tapped.
+ * morphs into a downward (or upward near bottom edge) menu using a fixed-size Popup to avoid
+ * WindowManager resizing jitter.
  */
 @Composable
 fun <T> PayPingDropdownCapsule(
@@ -107,15 +150,30 @@ fun <T> PayPingDropdownCapsule(
     compact: Boolean = false
 ) {
     val density = LocalDensity.current
-    val marginPx = with(density) { 8.dp.roundToPx() }
-    val positionProvider = remember(marginPx) { CenterAnchorPositionProvider(marginPx) }
+    val marginPx = with(density) { 12.dp.roundToPx() }
+    val shadowPadDp = 10.dp
+    val shadowPadPx = with(density) { shadowPadDp.roundToPx() }
 
     val selectedOption = options.firstOrNull { it.value == selected }
     val activeLabel = labelOverride ?: selectedOption?.label.orEmpty()
 
     var anchorSize by remember { mutableStateOf(IntSize.Zero) }
     var keepPopupMounted by remember { mutableStateOf(false) }
+    var openUpward by remember { mutableStateOf(false) }
+    var measuredMenuSize by remember { mutableStateOf(IntSize.Zero) }
     val morphProgress = remember { Animatable(0f) }
+
+    val positionProvider = remember(marginPx, shadowPadPx) {
+        CapsuleMorphPositionProvider(
+            marginPx = marginPx,
+            shadowPadPx = shadowPadPx,
+            onDirectionResolved = { upward ->
+                if (openUpward != upward) {
+                    openUpward = upward
+                }
+            }
+        )
+    }
 
     LaunchedEffect(expanded) {
         if (expanded) {
@@ -123,8 +181,8 @@ fun <T> PayPingDropdownCapsule(
             morphProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = 260,
-                    easing = FastOutSlowInEasing
+                    durationMillis = 280,
+                    easing = MorphExpandEasing
                 )
             )
         } else if (keepPopupMounted) {
@@ -136,12 +194,14 @@ fun <T> PayPingDropdownCapsule(
                 )
             )
             keepPopupMounted = false
+            measuredMenuSize = IntSize.Zero
         }
     }
 
     val progress = morphProgress.value
+    // Base capsule stays crisp with zero blank flash while the popup opens/closes.
     val baseCapsuleAlpha = if (keepPopupMounted) {
-        ((0.50f - progress) / 0.35f).coerceIn(0f, 1f)
+        ((0.45f - progress) / 0.30f).coerceIn(0f, 1f)
     } else {
         1f
     }
@@ -190,119 +250,138 @@ fun <T> PayPingDropdownCapsule(
         }
 
         if (keepPopupMounted) {
+            val outlineColor = MaterialTheme.colorScheme.outlineVariant
+            val selectedBgColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            val selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer
+            val normalTextColor = MaterialTheme.colorScheme.onSurface
+            val checkTint = MaterialTheme.colorScheme.primary
+
             Popup(
                 popupPositionProvider = positionProvider,
                 onDismissRequest = { onExpandedChange(false) },
                 properties = PopupProperties(focusable = true)
             ) {
-                val anchorW = with(density) { anchorSize.width.toDp() }.coerceAtLeast(88.dp)
-                val anchorH = with(density) { anchorSize.height.toDp() }.coerceAtLeast(40.dp)
-                val closedCornerDp = (anchorH / 2f).coerceAtLeast(22.dp)
-                val cornerDp = lerp(closedCornerDp, 16.dp, progress)
-                val bgColor = if (capsuleColor == Color.Transparent) {
-                    menuColor.copy(alpha = (progress * 1.45f).coerceIn(0f, 1f))
-                } else {
-                    lerp(capsuleColor, menuColor, progress)
-                }
-                val contentAlpha = ((progress - 0.12f) / 0.70f).coerceIn(0f, 1f)
+                val anchorWPx = anchorSize.width.toFloat().coerceAtLeast(with(density) { 88.dp.toPx() })
+                val anchorHPx = anchorSize.height.toFloat().coerceAtLeast(with(density) { 40.dp.toPx() })
+                val openRadiusPx = with(density) { 16.dp.toPx() }
+                val closedRadiusPx = (anchorHPx / 2f).coerceAtLeast(with(density) { 22.dp.toPx() })
+                val borderStrokePx = with(density) { 1.dp.toPx() }
 
-                // Measure full natural menu dimensions and smoothly expand from center of capsule bounds.
-                var measuredMenuSize by remember { mutableStateOf(IntSize.Zero) }
-                val targetW = with(density) { measuredMenuSize.width.toDp() }
-                val targetH = with(density) { measuredMenuSize.height.toDp() }
-                val morphReady = measuredMenuSize.width > 0 && measuredMenuSize.height > 0
+                val menuWPx = measuredMenuSize.width.toFloat()
+                val menuHPx = measuredMenuSize.height.toFloat()
+                val ready = menuWPx > 0f && menuHPx > 0f
 
-                val containerShape = RoundedCornerShape(cornerDp)
-                val modifierSize = if (morphReady) {
-                    Modifier.size(
-                        width = lerp(anchorW, targetW, progress),
-                        height = lerp(anchorH, targetH, progress)
-                    )
-                } else {
-                    Modifier
-                }
+                val leftPx = if (ready) lerp((menuWPx - anchorWPx).coerceAtLeast(0f), 0f, progress) else 0f
+                val topPx = if (ready && openUpward) lerp((menuHPx - anchorHPx).coerceAtLeast(0f), 0f, progress) else 0f
+                val rightPx = if (ready) menuWPx else 0f
+                val bottomPx = if (ready && !openUpward) lerp(anchorHPx, menuHPx, progress) else menuHPx
+                val radiusPx = lerp(closedRadiusPx, openRadiusPx, progress)
 
+                val bgAlpha = (progress * 1.6f).coerceIn(0f, 1f)
+                val contentAlpha = if (ready) ((progress - 0.12f) / 0.65f).coerceIn(0f, 1f) else 0f
+                val slideOffsetPx = with(density) { 6.dp.toPx() } * (1f - progress) * (if (openUpward) 1f else -1f)
+                val shadowColor = Color.Black.copy(alpha = 0.18f * progress)
+
+                val clipShape = MorphClipShape(
+                    leftPx = leftPx,
+                    topPx = topPx,
+                    rightPx = rightPx,
+                    bottomPx = bottomPx,
+                    radiusPx = radiusPx
+                )
+
+                // Constant-size outer box inside the Popup prevents WindowManager resizing & text jitter.
                 Box(
                     modifier = Modifier
-                        .padding(vertical = 2.dp)
-                        .graphicsLayer {
-                            shadowElevation = with(density) { (progress * 8.dp.toPx()) }
-                            shape = containerShape
-                            clip = true
+                        .padding(shadowPadDp)
+                        .drawBehind {
+                            if (!ready) return@drawBehind
+                            val rectW = (rightPx - leftPx).coerceAtLeast(0f)
+                            val rectH = (bottomPx - topPx).coerceAtLeast(0f)
+                            val corner = CornerRadius(radiusPx, radiusPx)
+
+                            // Soft shadow painted purely in Compose so it expands cleanly with the capsule.
+                            if (progress > 0.02f) {
+                                val spread = 3.dp.toPx() * progress
+                                val yDrop = 3.dp.toPx() * progress
+                                drawRoundRect(
+                                    color = shadowColor,
+                                    topLeft = Offset(leftPx - spread * 0.4f, topPx + yDrop - spread * 0.3f),
+                                    size = Size(rectW + spread * 0.8f, rectH + spread * 0.6f),
+                                    cornerRadius = CornerRadius(radiusPx + spread * 0.4f, radiusPx + spread * 0.4f)
+                                )
+                            }
+
+                            drawRoundRect(
+                                color = menuColor.copy(alpha = bgAlpha),
+                                topLeft = Offset(leftPx, topPx),
+                                size = Size(rectW, rectH),
+                                cornerRadius = corner
+                            )
+                            drawRoundRect(
+                                color = outlineColor.copy(alpha = 0.38f * progress),
+                                topLeft = Offset(leftPx, topPx),
+                                size = Size(rectW, rectH),
+                                cornerRadius = corner,
+                                style = Stroke(width = borderStrokePx)
+                            )
                         }
-                        .background(bgColor, containerShape)
+                        .graphicsLayer {
+                            if (ready) {
+                                shape = clipShape
+                                clip = true
+                            }
+                        }
                 ) {
-                    Surface(
-                        color = Color.Transparent,
-                        shape = containerShape,
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f * progress)
-                        ),
-                        modifier = modifierSize
+                    Column(
+                        modifier = Modifier
+                            .width(IntrinsicSize.Max)
+                            .widthIn(min = with(density) { anchorWPx.toDp() }.coerceAtLeast(164.dp), max = 280.dp)
+                            .onSizeChanged { newSize ->
+                                if (measuredMenuSize == IntSize.Zero && newSize.width > 0 && newSize.height > 0) {
+                                    measuredMenuSize = newSize
+                                }
+                            }
+                            .graphicsLayer {
+                                alpha = contentAlpha
+                                translationY = slideOffsetPx
+                            }
+                            .padding(vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .wrapContentSize(align = Alignment.Center, unbounded = true)
-                                .graphicsLayer { alpha = contentAlpha }
-                        ) {
-                            Column(
+                        options.forEach { option ->
+                            val isSelected = option.value == selected
+                            Row(
                                 modifier = Modifier
-                                    .width(IntrinsicSize.Max)
-                                    .widthIn(min = anchorW.coerceAtLeast(156.dp), max = 280.dp)
-                                    .onSizeChanged { newSize ->
-                                        if (!morphReady || (newSize.width > 0 && newSize.height > 0)) {
-                                            measuredMenuSize = newSize
-                                        }
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isSelected) selectedBgColor else Color.Transparent)
+                                    .clickable(enabled = expanded, role = Role.DropdownList) {
+                                        onExpandedChange(false)
+                                        onSelect(option.value)
                                     }
-                                    .padding(vertical = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                options.forEach { option ->
-                                    val isSelected = option.value == selected
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 6.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(
-                                                if (isSelected) {
-                                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                                                } else {
-                                                    Color.Transparent
-                                                }
-                                            )
-                                            .clickable(role = Role.DropdownList) {
-                                                onExpandedChange(false)
-                                                onSelect(option.value)
-                                            }
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = option.menuLabel,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                            fontFamily = option.fontFamily,
-                                            color = if (isSelected) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        if (isSelected) {
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Icon(
-                                                imageVector = Icons.Rounded.Check,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
+                                Text(
+                                    text = option.menuLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    fontFamily = option.fontFamily,
+                                    color = if (isSelected) selectedTextColor else normalTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (isSelected) {
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = checkTint,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
                         }
