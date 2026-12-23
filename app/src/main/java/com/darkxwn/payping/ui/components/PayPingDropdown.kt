@@ -331,7 +331,7 @@ fun <T> PayPingDropdownCapsule(
                 val maxSafeRadius = (minOf(curW, curH) / 2f).coerceAtLeast(0f)
                 val radiusPx = lerp(closedRadiusPx, openRadiusPx, expandEased).coerceAtMost(maxSafeRadius)
 
-                val bgAlpha = if (ready) (0.22f + 0.78f * flyEased).coerceIn(0f, 1f) else 0f
+                val bgAlpha = if (ready) 1f else 0f
                 val flyingLabelAlpha = if (ready) (1f - (expandEased / 0.42f)).coerceIn(0f, 1f) else 0f
                 val contentAlpha = if (ready) ((expandEased - 0.18f) / 0.62f).coerceIn(0f, 1f) else 0f
                 val shadowColor = Color.Black.copy(alpha = 0.18f * flyEased)
@@ -373,7 +373,7 @@ fun <T> PayPingDropdownCapsule(
                                 cornerRadius = corner
                             )
                             drawRoundRect(
-                                color = outlineColor.copy(alpha = 0.38f * flyEased),
+                                color = outlineColor.copy(alpha = 0.38f),
                                 topLeft = Offset(leftPx, topPx),
                                 size = Size(rectW, rectH),
                                 cornerRadius = corner,

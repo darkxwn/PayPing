@@ -146,6 +146,7 @@ fun RemindersScreen(
     }
 
     fun handleDoneTap(reminder: PaymentReminder) {
+        isCreateMenuExpanded = false
         if (confirmingDoneId == reminder.id) {
             confirmingDoneId = null
             if (reminder.isVariableAmount || reminder.recurrence == RecurrenceType.PERIOD) {
@@ -859,11 +860,13 @@ private fun ReminderCard(
                         animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
                         label = "splitDoneExpand"
                     )
+                    // Spring can overshoot below 0f on collapse; clamp before feeding Dp/CornerRadius/alpha.
+                    val clampedExpand = expandProgress.coerceIn(0f, 1f)
                     val hasSnooze = onSnoozeClick != null
                     val totalWidth = if (hasSnooze) 89.dp else 44.dp
-                    val expandedWidth = if (hasSnooze) lerp(44.dp, totalWidth, expandProgress) else totalWidth
+                    val expandedWidth = if (hasSnooze) lerp(44.dp, totalWidth, clampedExpand) else totalWidth
 
-                    val endCorner = lerp(0.dp, 100.dp, expandProgress)
+                    val endCorner = lerp(0.dp, 100.dp, clampedExpand)
                     val leftShape = RoundedCornerShape(
                         topStart = 100.dp,
                         bottomStart = 100.dp,
@@ -896,7 +899,7 @@ private fun ReminderCard(
                                         .height(38.dp)
                                         .background(
                                             MaterialTheme.colorScheme.outlineVariant.copy(
-                                                alpha = 0.55f * (1f - expandProgress)
+                                                alpha = 0.55f * (1f - clampedExpand)
                                             )
                                         )
                                 )
@@ -905,14 +908,16 @@ private fun ReminderCard(
                                         .align(Alignment.CenterEnd)
                                         .width(44.dp)
                                         .height(38.dp)
-                                        .clickable(enabled = !isConfirmingDone, onClick = onSnoozeClick!!),
+                                        .clickable(enabled = !isConfirmingDone) {
+                                            onSnoozeClick?.invoke()
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Schedule,
                                         contentDescription = stringResource(R.string.action_snooze),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                            alpha = (1f - expandProgress * 1.4f).coerceIn(0f, 1f)
+                                            alpha = (1f - clampedExpand * 1.4f).coerceIn(0f, 1f)
                                         ),
                                         modifier = Modifier.size(18.dp)
                                     )

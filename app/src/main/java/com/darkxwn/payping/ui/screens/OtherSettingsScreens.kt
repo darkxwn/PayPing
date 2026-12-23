@@ -1,11 +1,19 @@
 package com.darkxwn.payping.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,7 +53,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -58,8 +65,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -83,6 +95,8 @@ import com.darkxwn.payping.ui.components.PayPingDropdownCapsule
 import com.darkxwn.payping.ui.components.PayPingDropdownOption
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.sin
 
 private const val GITHUB_PROJECT_URL = "https://github.com/darkxwn/PayPing"
 private const val GITHUB_AUTHOR_URL = "https://github.com/darkxwn"
@@ -727,12 +741,9 @@ private fun AboutUpdateCard(
                                         val fraction = (updateState.bytesDownloaded.toFloat() / total.toFloat())
                                             .coerceIn(0f, 1f)
                                         val percent = (fraction * 100f).toInt()
-                                        LinearProgressIndicator(
-                                            progress = { fraction },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(6.dp)
-                                                .clip(RoundedCornerShape(50))
+                                        WavyDownloadProgressBar(
+                                            progress = fraction,
+                                            modifier = Modifier.fillMaxWidth()
                                         )
                                         Text(
                                             text = stringResource(R.string.update_downloading, percent),
@@ -740,11 +751,9 @@ private fun AboutUpdateCard(
                                             color = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                     } else {
-                                        LinearProgressIndicator(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(6.dp)
-                                                .clip(RoundedCornerShape(50))
+                                        WavyDownloadProgressBar(
+                                            progress = null,
+                                            modifier = Modifier.fillMaxWidth()
                                         )
                                         Text(
                                             text = stringResource(R.string.update_downloading_indeterminate),
@@ -788,6 +797,116 @@ private fun AboutUpdateCard(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WavyDownloadProgressBar(
+    progress: Float?,
+    modifier: Modifier = Modifier,
+    activeColor: Color = MaterialTheme.colorScheme.primary,
+    trackColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "wavyDownload")
+    val phase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wavyPhase"
+    )
+    val indeterminateOffset by infiniteTransition.animateFloat(
+        initialValue = -0.36f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1450, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wavyTravel"
+    )
+    val smoothProgress by animateFloatAsState(
+        targetValue = (progress ?: 0f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 220),
+        label = "wavyProgress"
+    )
+    val path = remember { Path() }
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(16.dp)
+    ) {
+        val w = size.width
+        val centerY = size.height / 2f
+        val strokeWidth = 3.5.dp.toPx()
+        val halfStroke = strokeWidth / 2f
+        val wavelength = 24.dp.toPx()
+        val maxAmplitude = 3.dp.toPx()
+        val gap = 5.dp.toPx()
+        val stepPx = 2.dp.toPx().coerceAtLeast(2f)
+        val waveStroke = Stroke(
+            width = strokeWidth,
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
+        )
+        val twoPi = (2.0 * PI).toFloat()
+
+        fun drawWaveSegment(startX: Float, endX: Float, amp: Float) {
+            if (endX <= startX) return
+            path.reset()
+            var x = startX
+            val firstY = centerY + sin((x / wavelength) * twoPi - phase) * amp
+            path.moveTo(x, firstY)
+            while (x < endX) {
+                x = (x + stepPx).coerceAtMost(endX)
+                val y = centerY + sin((x / wavelength) * twoPi - phase) * amp
+                path.lineTo(x, y)
+            }
+            drawPath(path = path, color = activeColor, style = waveStroke)
+        }
+
+        if (progress != null) {
+            val clamped = smoothProgress.coerceIn(0f, 1f)
+            val usableW = (w - strokeWidth).coerceAtLeast(0f)
+            val activeEndX = (halfStroke + usableW * clamped).coerceIn(halfStroke, w - halfStroke)
+            val ampFactor = minOf(clamped / 0.08f, (1f - clamped) / 0.06f, 1f).coerceIn(0f, 1f)
+            val trackStartX = (activeEndX + gap).coerceAtMost(w - halfStroke)
+
+            if (trackStartX < w - halfStroke) {
+                drawLine(
+                    color = trackColor,
+                    start = Offset(trackStartX, centerY),
+                    end = Offset(w - halfStroke, centerY),
+                    strokeWidth = strokeWidth,
+                    cap = StrokeCap.Round
+                )
+            }
+            if (clamped > 0.002f) {
+                drawWaveSegment(halfStroke, activeEndX, maxAmplitude * ampFactor)
+            }
+            if (clamped < 0.99f) {
+                drawCircle(
+                    color = activeColor,
+                    radius = strokeWidth * 0.45f,
+                    center = Offset(w - halfStroke, centerY)
+                )
+            }
+        } else {
+            drawLine(
+                color = trackColor,
+                start = Offset(halfStroke, centerY),
+                end = Offset(w - halfStroke, centerY),
+                strokeWidth = strokeWidth,
+                cap = StrokeCap.Round
+            )
+            val segStart = (indeterminateOffset * w).coerceIn(halfStroke, w - halfStroke)
+            val segEnd = ((indeterminateOffset + 0.36f) * w).coerceIn(halfStroke, w - halfStroke)
+            if (segEnd > segStart + 2f) {
+                drawWaveSegment(segStart, segEnd, maxAmplitude)
             }
         }
     }

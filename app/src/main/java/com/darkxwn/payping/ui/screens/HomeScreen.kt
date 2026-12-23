@@ -202,8 +202,10 @@ fun HomeScreen(
             defaultCurrencyCode = uiState.settings.defaultCurrencyCode
         )
     }
-    val upcomingListReminders = remember(uiState.reminders) {
+    val upcomingListReminders = remember(uiState.reminders, today) {
+        val threeDayHorizon = today.plusDays(2)
         uiState.reminders
+            .filter { !it.dueDate.isAfter(threeDayHorizon) }
             .sortedWith(
                 compareBy<PaymentReminder>(
                     { it.dueDate },
@@ -212,7 +214,6 @@ fun HomeScreen(
                     { it.title.lowercase() }
                 )
             )
-            .take(5)
     }
 
     val persistedOrder = remember(uiState.settings.homeWidgetOrder) {

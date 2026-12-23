@@ -1,6 +1,13 @@
 package com.darkxwn.payping.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,21 +24,29 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +73,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.darkxwn.payping.R
 import com.darkxwn.payping.domain.model.AppLockTimeout
 import com.darkxwn.payping.domain.model.AppSettings
+import com.darkxwn.payping.ui.components.PayPingModalBottomSheet
 import com.darkxwn.payping.ui.components.PayPingSegmentedControl
 import com.darkxwn.payping.ui.components.PayPingSubmenuScreen
 import com.darkxwn.payping.ui.security.AppLockHelper
@@ -240,86 +256,321 @@ fun SecurityScreen(
         }
     }
 
-    if (resetConfirmStep in 1..3) {
-        val (titleRes, bodyRes, confirmRes) = when (resetConfirmStep) {
-            1 -> Triple(
-                R.string.security_reset_step1_title,
-                R.string.security_reset_step1_body,
-                R.string.security_reset_step1_confirm
-            )
-            2 -> Triple(
-                R.string.security_reset_step2_title,
-                R.string.security_reset_step2_body,
-                R.string.security_reset_step2_confirm
-            )
-            else -> Triple(
-                R.string.security_reset_step3_title,
-                R.string.security_reset_step3_body,
-                R.string.security_reset_step3_confirm
-            )
-        }
-        AlertDialog(
-            onDismissRequest = { resetConfirmStep = 0 },
-            icon = {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteForever,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error
-                )
-            },
-            title = { Text(stringResource(titleRes)) },
-            text = { Text(stringResource(bodyRes)) },
-            confirmButton = {
-                if (resetConfirmStep < 3) {
-                    TextButton(onClick = { resetConfirmStep += 1 }) {
-                        Text(
-                            text = stringResource(confirmRes),
-                            color = MaterialTheme.colorScheme.error,
-                            fontWeight = FontWeight.SemiBold
+    if (resetConfirmStep in 1..2) {
+        FullResetBottomSheet(
+            step = resetConfirmStep,
+            onStepChange = { resetConfirmStep = it },
+            onDismiss = { resetConfirmStep = 0 },
+            onConfirmed = {
+                resetConfirmStep = 0
+                if (AppLockHelper.canUseDeviceLock(context)) {
+                    val activity = context.findFragmentActivity()
+                    if (activity == null) {
+                        onShowMessage(unavailableMessage)
+                    } else {
+                        AppLockHelper.authenticate(
+                            activity = activity,
+                            title = resetPromptTitle,
+                            subtitle = resetPromptSubtitle,
+                            onSuccess = onFullReset,
+                            onCancelOrError = { err ->
+                                if (!err.isNullOrBlank()) {
+                                    onShowMessage(err)
+                                }
+                            }
                         )
                     }
                 } else {
-                    Button(
-                        onClick = {
-                            resetConfirmStep = 0
-                            if (AppLockHelper.canUseDeviceLock(context)) {
-                                val activity = context.findFragmentActivity()
-                                if (activity == null) {
-                                    onShowMessage(unavailableMessage)
-                                } else {
-                                    AppLockHelper.authenticate(
-                                        activity = activity,
-                                        title = resetPromptTitle,
-                                        subtitle = resetPromptSubtitle,
-                                        onSuccess = onFullReset,
-                                        onCancelOrError = { err ->
-                                            if (!err.isNullOrBlank()) {
-                                                onShowMessage(err)
-                                            }
-                                        }
-                                    )
-                                }
-                            } else {
-                                onFullReset()
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(confirmRes),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { resetConfirmStep = 0 }) {
-                    Text(stringResource(R.string.action_cancel))
+                    onFullReset()
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun FullResetBottomSheet(
+    step: Int,
+    onStepChange: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirmed: () -> Unit
+) {
+    val confirmWord = stringResource(R.string.security_reset_confirm_word)
+    var typedWord by remember { mutableStateOf("") }
+    val isWordMatched = typedWord.trim().equals(confirmWord, ignoreCase = true)
+
+    PayPingModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Two-segment step progress indicator.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(if (step == 1) 28.dp else 10.dp)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (step == 1) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.error.copy(alpha = 0.42f)
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .width(if (step == 2) 28.dp else 10.dp)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (step == 2) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        )
+                )
+            }
+
+            AnimatedContent(
+                targetState = step,
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    (slideInHorizontally(tween(240)) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(200))) togetherWith
+                        (slideOutHorizontally(tween(200)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(150)))
+                },
+                label = "fullResetStep"
+            ) { currentStep ->
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(58.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (currentStep == 1) Icons.Rounded.DeleteForever else Icons.Rounded.WarningAmber,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (currentStep == 1) R.string.security_reset_step1_title
+                                else R.string.security_reset_step2_title
+                            ),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = if (currentStep == 1) {
+                                stringResource(R.string.security_reset_step1_subtitle)
+                            } else {
+                                stringResource(R.string.security_reset_step2_body, confirmWord)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
+                    if (currentStep == 1) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                ResetImpactRow(
+                                    icon = Icons.Rounded.EventRepeat,
+                                    text = stringResource(R.string.security_reset_item_reminders)
+                                )
+                                ResetImpactRow(
+                                    icon = Icons.Rounded.History,
+                                    text = stringResource(R.string.security_reset_item_history)
+                                )
+                                ResetImpactRow(
+                                    icon = Icons.Rounded.Category,
+                                    text = stringResource(R.string.security_reset_item_categories)
+                                )
+                                ResetImpactRow(
+                                    icon = Icons.Rounded.Settings,
+                                    text = stringResource(R.string.security_reset_item_settings)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.34f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WarningAmber,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.security_reset_backup_warning),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.action_cancel),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    typedWord = ""
+                                    onStepChange(2)
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error,
+                                    contentColor = MaterialTheme.colorScheme.onError
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.security_reset_step1_confirm),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = typedWord,
+                            onValueChange = { typedWord = it },
+                            placeholder = { Text(confirmWord) },
+                            singleLine = true,
+                            isError = typedWord.isNotBlank() && !isWordMatched,
+                            trailingIcon = if (isWordMatched) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            } else null,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = { onStepChange(1) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.security_reset_back),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Button(
+                                onClick = onConfirmed,
+                                enabled = isWordMatched,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error,
+                                    contentColor = MaterialTheme.colorScheme.onError
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.security_reset_step2_confirm),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResetImpactRow(
+    icon: ImageVector,
+    text: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(17.dp)
+            )
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
