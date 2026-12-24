@@ -41,6 +41,7 @@ class SettingsRepository(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val PURE_BLACK = booleanPreferencesKey("pure_black")
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
+        val USE_WALLPAPER_SEED_COLOR = booleanPreferencesKey("use_wallpaper_seed_color")
         val ACCENT_COLOR_ARGB = longPreferencesKey("accent_color_argb")
         val CUSTOM_ACCENT_COLORS = stringPreferencesKey("custom_accent_colors")
         val PALETTE_STYLE = stringPreferencesKey("palette_style")
@@ -77,6 +78,7 @@ class SettingsRepository(private val context: Context) {
         val themeMode = enumOrDefault(prefs[Keys.THEME_MODE], AppThemeMode.SYSTEM)
         val pureBlack = prefs[Keys.PURE_BLACK] ?: false
         val useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: true
+        val useWallpaperSeedColor = prefs[Keys.USE_WALLPAPER_SEED_COLOR] ?: false
         val accentColorArgb = prefs[Keys.ACCENT_COLOR_ARGB]?.let(BaseAccentColor::normalizeOpaqueArgb)
             ?: BaseAccentColor.DEFAULT_ARGB
         val customColors = decodeCustomColors(prefs[Keys.CUSTOM_ACCENT_COLORS])
@@ -121,6 +123,7 @@ class SettingsRepository(private val context: Context) {
             themeMode = themeMode,
             pureBlack = pureBlack,
             useDynamicColor = useDynamicColor,
+            useWallpaperSeedColor = useWallpaperSeedColor,
             accentColorArgb = accentColorArgb,
             customAccentColors = customColors,
             paletteStyle = paletteStyle,
@@ -177,7 +180,15 @@ class SettingsRepository(private val context: Context) {
         val normalized = BaseAccentColor.normalizeOpaqueArgb(argb)
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.USE_DYNAMIC_COLOR] = false
+            prefs[Keys.USE_WALLPAPER_SEED_COLOR] = false
             prefs[Keys.ACCENT_COLOR_ARGB] = normalized
+        }
+    }
+
+    suspend fun selectWallpaperSeedColor() {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.USE_DYNAMIC_COLOR] = false
+            prefs[Keys.USE_WALLPAPER_SEED_COLOR] = true
         }
     }
 
@@ -201,6 +212,7 @@ class SettingsRepository(private val context: Context) {
             val updated = if (isBaseColor || normalized in current) current else current + normalized
             prefs[Keys.CUSTOM_ACCENT_COLORS] = encodeCustomColors(updated)
             prefs[Keys.USE_DYNAMIC_COLOR] = false
+            prefs[Keys.USE_WALLPAPER_SEED_COLOR] = false
             prefs[Keys.ACCENT_COLOR_ARGB] = normalized
         }
     }
@@ -382,6 +394,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.THEME_MODE] = imported.themeMode.name
             prefs[Keys.PURE_BLACK] = imported.pureBlack
             prefs[Keys.USE_DYNAMIC_COLOR] = imported.useDynamicColor
+            prefs[Keys.USE_WALLPAPER_SEED_COLOR] = imported.useWallpaperSeedColor
             prefs[Keys.ACCENT_COLOR_ARGB] = BaseAccentColor.normalizeOpaqueArgb(imported.accentColorArgb)
             prefs[Keys.CUSTOM_ACCENT_COLORS] = encodeCustomColors(
                 imported.customAccentColors.map(BaseAccentColor::normalizeOpaqueArgb).distinct()

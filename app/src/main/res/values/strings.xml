@@ -97,6 +97,7 @@
     <string name="theme_color_source_label">Color source</string>
     <string name="theme_color_source_wallpaper">Wallpaper</string>
     <string name="theme_color_source_custom">Custom</string>
+    <string name="theme_wallpaper_seed_cd">Wallpaper color</string>
     <string name="theme_palette_style_label">Palette style</string>
     <string name="palette_style_vibrant">Vibrant</string>
     <string name="palette_style_tinted">Tinted</string>

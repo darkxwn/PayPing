@@ -97,6 +97,7 @@
     <string name="theme_color_source_label">Источник цвета</string>
     <string name="theme_color_source_wallpaper">Из обоев</string>
     <string name="theme_color_source_custom">Вручную</string>
+    <string name="theme_wallpaper_seed_cd">Цвет из обоев</string>
     <string name="theme_palette_style_label">Стиль палитры</string>
     <string name="palette_style_vibrant">Яркий</string>
     <string name="palette_style_tinted">Тонированный</string>

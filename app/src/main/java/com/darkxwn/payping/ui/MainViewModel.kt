@@ -362,6 +362,12 @@ class PayPingViewModel(
         }
     }
 
+    fun selectWallpaperSeedColor() {
+        viewModelScope.launch {
+            settingsRepository.selectWallpaperSeedColor()
+        }
+    }
+
     fun setUseDynamicColor(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setUseDynamicColor(enabled)

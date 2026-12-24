@@ -76,6 +76,7 @@ class MainActivity : AppCompatActivity() {
                 themeMode = settings.themeMode,
                 pureBlack = settings.pureBlack,
                 useDynamicColor = settings.useDynamicColor,
+                useWallpaperSeedColor = settings.useWallpaperSeedColor,
                 accentColorArgb = settings.accentColorArgb,
                 paletteStyle = settings.paletteStyle,
                 appFont = settings.appFont,

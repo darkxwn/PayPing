@@ -1,5 +1,7 @@
 package com.darkxwn.payping.ui.theme
 
+import android.app.WallpaperManager
+import android.content.Context
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -17,11 +19,19 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -167,11 +177,56 @@ private fun rememberAnimatedColorScheme(target: ColorScheme): ColorScheme = targ
     surfaceContainerHighest = animateThemeColor(target.surfaceContainerHighest)
 )
 
+fun resolveWallpaperSeedColorArgb(context: Context): Long? {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        runCatching {
+            val raw = context.getColor(android.R.color.system_accent1_500)
+            BaseAccentColor.normalizeOpaqueArgb(raw.toLong())
+        }.getOrNull()
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        runCatching {
+            val wallpaperColors = WallpaperManager.getInstance(context)
+                .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+            wallpaperColors?.primaryColor?.toArgb()?.let {
+                BaseAccentColor.normalizeOpaqueArgb(it.toLong())
+            }
+        }.getOrNull()
+    } else {
+        null
+    }
+}
+
+@Composable
+fun rememberWallpaperSeedColorArgb(): Long? {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var seedArgb by remember(context, configuration) {
+        mutableStateOf(resolveWallpaperSeedColorArgb(context))
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val refreshed = resolveWallpaperSeedColorArgb(context)
+                if (refreshed != seedArgb) {
+                    seedArgb = refreshed
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    return seedArgb
+}
+
 @Composable
 fun PayPingTheme(
     themeMode: AppThemeMode,
     pureBlack: Boolean = false,
     useDynamicColor: Boolean = true,
+    useWallpaperSeedColor: Boolean = false,
     accentColorArgb: Long = BaseAccentColor.DEFAULT_ARGB,
     paletteStyle: PaletteStyle = PaletteStyle.VIBRANT,
     appFont: AppFont = AppFont.SYSTEM,
@@ -181,6 +236,7 @@ fun PayPingTheme(
 ) {
     val useDark = isPayPingDarkTheme(themeMode)
     val context = LocalContext.current
+    val wallpaperSeedArgb = rememberWallpaperSeedColorArgb()
     val baseDensity = LocalDensity.current
     val appliedDensity = if (useSystemFontScale) {
         baseDensity
@@ -191,12 +247,17 @@ fun PayPingTheme(
         )
     }
 
+    val effectiveAccentArgb = if (useWallpaperSeedColor && wallpaperSeedArgb != null) {
+        wallpaperSeedArgb
+    } else {
+        accentColorArgb
+    }
     val baseScheme = if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (useDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
-        remember(accentColorArgb, useDark, paletteStyle) {
+        remember(effectiveAccentArgb, useDark, paletteStyle) {
             buildAccentColorScheme(
-                accentColorArgb = accentColorArgb,
+                accentColorArgb = effectiveAccentArgb,
                 useDark = useDark,
                 paletteStyle = paletteStyle
             )
