@@ -1,0 +1,29 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="53.9"
+        android:pivotY="52.0"
+        android:scaleX="1.16"
+        android:scaleY="1.16"
+        android:translateX="0.1"
+        android:translateY="2.0">
+        <!-- Payment card with concave corner notch and transparent chip/bar cutouts -->
+        <path
+            android:fillColor="#000000"
+            android:fillType="evenOdd"
+            android:pathData="M35.5,44H57.3A9.5,9.5 0 0,0 66.8,53.5V64.5A5.5,5.5 0 0,1 61.3,70H35.5A5.5,5.5 0 0,1 30,64.5V49.5A5.5,5.5 0 0,1 35.5,44ZM38,51.2H45.2A1.8,1.8 0 0,1 47,53V55.6A1.8,1.8 0 0,1 45.2,57.4H38A1.8,1.8 0 0,1 36.2,55.6V53A1.8,1.8 0 0,1 38,51.2ZM38,61.6H55.5A1.6,1.6 0 0,1 55.5,64.8H38A1.6,1.6 0 0,1 38,61.6Z" />
+        <!-- Ping dot -->
+        <path
+            android:fillColor="#000000"
+            android:pathData="M61.8,44A5,5 0 1,0 71.8,44A5,5 0 1,0 61.8,44Z" />
+        <!-- Outer ping wave -->
+        <path
+            android:pathData="M68.4,34.4A9.8,9.8 0 0,1 76.4,42.4"
+            android:strokeWidth="2.9"
+            android:strokeColor="#000000"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

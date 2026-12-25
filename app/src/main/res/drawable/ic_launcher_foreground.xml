@@ -3,10 +3,27 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,34C34,30.69 36.69,28 40,28H68C71.31,28 74,30.69 74,34V66C74,69.31 71.31,72 68,72H56L48,80V72H40C36.69,72 34,69.31 34,66V34Z" />
-    <path
-        android:fillColor="#0E7C66"
-        android:pathData="M48,57.5L40.5,50L43.3,47.2L48,51.9L64.7,35.2L67.5,38L48,57.5Z" />
+    <group
+        android:pivotX="53.9"
+        android:pivotY="52.0"
+        android:scaleX="1.16"
+        android:scaleY="1.16"
+        android:translateX="0.1"
+        android:translateY="2.0">
+        <!-- Payment card with concave corner notch and transparent chip/bar cutouts -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M35.5,44H57.3A9.5,9.5 0 0,0 66.8,53.5V64.5A5.5,5.5 0 0,1 61.3,70H35.5A5.5,5.5 0 0,1 30,64.5V49.5A5.5,5.5 0 0,1 35.5,44ZM38,51.2H45.2A1.8,1.8 0 0,1 47,53V55.6A1.8,1.8 0 0,1 45.2,57.4H38A1.8,1.8 0 0,1 36.2,55.6V53A1.8,1.8 0 0,1 38,51.2ZM38,61.6H55.5A1.6,1.6 0 0,1 55.5,64.8H38A1.6,1.6 0 0,1 38,61.6Z" />
+        <!-- Ping dot -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M61.8,44A5,5 0 1,0 71.8,44A5,5 0 1,0 61.8,44Z" />
+        <!-- Outer ping wave -->
+        <path
+            android:pathData="M68.4,34.4A9.8,9.8 0 0,1 76.4,42.4"
+            android:strokeWidth="2.9"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+    </group>
 </vector>
