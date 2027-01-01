@@ -2,6 +2,7 @@ package com.darkxwn.payping.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
@@ -681,43 +682,44 @@ private fun HomeReorderableWidgetSlot(
 
     val density = LocalDensity.current
     val (wobbleRotation, floatXPx, floatYPx) = if (isEditingWidgets && !isDragged) {
-        val infiniteTransition = rememberInfiniteTransition(label = "widgetWobble")
+        val infiniteTransition = rememberInfiniteTransition(label = "widgetFloat")
+        val sineEasing = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
         val angle by infiniteTransition.animateFloat(
-            initialValue = -0.55f,
-            targetValue = 0.55f,
+            initialValue = -0.35f,
+            targetValue = 0.35f,
             animationSpec = infiniteRepeatable(
                 animation = tween(
-                    durationMillis = 265 + (wobbleIndex % 3) * 35,
-                    easing = FastOutSlowInEasing
+                    durationMillis = 1650 + (wobbleIndex % 3) * 240,
+                    easing = sineEasing
                 ),
                 repeatMode = RepeatMode.Reverse,
-                initialStartOffset = StartOffset((wobbleIndex * 85) % 210)
+                initialStartOffset = StartOffset((wobbleIndex * 390) % 1100)
             ),
-            label = "widgetWobbleAngle"
+            label = "widgetFloatAngle"
         )
         val driftYDp by infiniteTransition.animateFloat(
-            initialValue = -2.2f,
-            targetValue = 2.2f,
+            initialValue = -3.4f,
+            targetValue = 3.4f,
             animationSpec = infiniteRepeatable(
                 animation = tween(
-                    durationMillis = 1150 + (wobbleIndex % 3) * 140,
-                    easing = FastOutSlowInEasing
+                    durationMillis = 1850 + (wobbleIndex % 3) * 270,
+                    easing = sineEasing
                 ),
                 repeatMode = RepeatMode.Reverse,
-                initialStartOffset = StartOffset((wobbleIndex * 310) % 900)
+                initialStartOffset = StartOffset((wobbleIndex * 520) % 1400)
             ),
             label = "widgetFloatY"
         )
         val driftXDp by infiniteTransition.animateFloat(
-            initialValue = -1.2f,
-            targetValue = 1.2f,
+            initialValue = -1.8f,
+            targetValue = 1.8f,
             animationSpec = infiniteRepeatable(
                 animation = tween(
-                    durationMillis = 1420 + (wobbleIndex % 3) * 160,
-                    easing = FastOutSlowInEasing
+                    durationMillis = 2350 + (wobbleIndex % 3) * 320,
+                    easing = sineEasing
                 ),
                 repeatMode = RepeatMode.Reverse,
-                initialStartOffset = StartOffset((wobbleIndex * 430) % 1000)
+                initialStartOffset = StartOffset((wobbleIndex * 670) % 1700)
             ),
             label = "widgetFloatX"
         )

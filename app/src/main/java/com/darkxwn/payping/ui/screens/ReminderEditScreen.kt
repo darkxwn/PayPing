@@ -22,7 +22,6 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.EventRepeat
@@ -138,7 +137,6 @@ fun ReminderEditScreen(
     language: AppLanguage,
     loadReminder: suspend (Long) -> PaymentReminder?,
     onSave: (PaymentReminder) -> Unit,
-    onDelete: (Long) -> Unit,
     onNavigateBack: () -> Unit,
     templateId: String? = null,
     copyFromId: Long = -1L,
@@ -227,7 +225,6 @@ fun ReminderEditScreen(
     var showPeriodDurationPicker by remember { mutableStateOf(false) }
     var showRemindDaysPicker by remember { mutableStateOf(false) }
     var showAppPicker by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(reminderId, templateId, copyFromId) {
         if (!loaded) {
@@ -486,14 +483,6 @@ fun ReminderEditScreen(
         actions = {
             if (isEditMode) {
                 var menuExpanded by remember { mutableStateOf(false) }
-                Spacer(modifier = Modifier.width(8.dp))
-                CircularGlassIconButton(
-                    icon = Icons.Rounded.Delete,
-                    liquidGlassLevel = liquidGlassLevel,
-                    onClick = { showDeleteConfirm = true },
-                    contentDescription = stringResource(R.string.action_delete),
-                    tint = MaterialTheme.colorScheme.error
-                )
                 Spacer(modifier = Modifier.width(8.dp))
                 Box {
                     CircularGlassIconButton(
@@ -1635,32 +1624,6 @@ fun ReminderEditScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showTimePicker = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
-        )
-    }
-
-    if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(stringResource(R.string.dialog_delete_reminder_title)) },
-            text = { Text(stringResource(R.string.dialog_delete_reminder_body, title.ifBlank { "" })) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        onDelete(reminderId)
-                    }
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_delete),
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }

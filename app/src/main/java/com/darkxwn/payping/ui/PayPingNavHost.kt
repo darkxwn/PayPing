@@ -643,6 +643,11 @@ fun PayPingAppScreen(
                                     onToggleArchiveClick = { id, archived ->
                                         viewModel.setReminderArchived(id, archived)
                                     },
+                                    onDeleteClick = { id ->
+                                        viewModel.deleteReminder(id) {
+                                            navController.popBackStack()
+                                        }
+                                    },
                                     onMarkDoneClick = { id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit ->
                                         viewModel.markDone(id, overrideAmountMinor, overridePeriodCount, overridePeriodUnit)
                                     },
@@ -681,14 +686,6 @@ fun PayPingAppScreen(
                                     onSave = { reminder ->
                                         viewModel.saveReminder(reminder) {
                                             navController.popBackStack()
-                                        }
-                                    },
-                                    onDelete = { id ->
-                                        viewModel.deleteReminder(id) {
-                                            val popped = navController.popBackStack(DetailRoute.PATTERN, inclusive = true)
-                                            if (!popped) {
-                                                navController.popBackStack()
-                                            }
                                         }
                                     },
                                     onCreateFromThis = { id ->

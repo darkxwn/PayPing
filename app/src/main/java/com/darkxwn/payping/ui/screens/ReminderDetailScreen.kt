@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EventRepeat
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Unarchive
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -54,6 +56,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -116,6 +119,7 @@ fun ReminderDetailScreen(
     onEditClick: (Long) -> Unit,
     onCreateCopyClick: (Long) -> Unit = {},
     onToggleArchiveClick: (Long, Boolean) -> Unit = { _, _ -> },
+    onDeleteClick: (Long) -> Unit = {},
     onMarkDoneClick: (Long, Long?, Int?, PeriodUnit?) -> Unit,
     onSnoozeClick: (Long, LocalDate) -> Unit = { _, _ -> },
     onNavigateBack: () -> Unit,
@@ -126,6 +130,7 @@ fun ReminderDetailScreen(
     var isLoading by remember(reminderId) { mutableStateOf(liveReminder == null) }
     var showVariableDoneDialog by remember { mutableStateOf(false) }
     var showSnoozeSheet by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     var isConfirmingDone by remember { mutableStateOf(false) }
 
     LaunchedEffect(isConfirmingDone) {
@@ -208,6 +213,29 @@ fun ReminderDetailScreen(
                                 menuExpanded = false
                                 onToggleArchiveClick(reminder.id, !reminder.isArchived)
                                 onNavigateBack()
+                            }
+                        )
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.action_delete),
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Delete,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                showDeleteConfirm = true
                             }
                         )
                     }
@@ -952,6 +980,32 @@ fun ReminderDetailScreen(
                 onSnoozeClick(reminder.id, targetDate)
             },
             onDismiss = { showSnoozeSheet = false }
+        )
+    }
+
+    if (showDeleteConfirm && reminder != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text(stringResource(R.string.dialog_delete_reminder_title)) },
+            text = { Text(stringResource(R.string.dialog_delete_reminder_body, reminder.title)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDeleteClick(reminder.id)
+                    }
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_delete),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
         )
     }
 }
