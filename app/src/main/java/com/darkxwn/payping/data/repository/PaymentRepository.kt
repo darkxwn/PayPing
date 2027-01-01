@@ -49,6 +49,19 @@ data class ImportSummary(
     val importedSettings: AppSettings?
 )
 
+data class ResetOptions(
+    val reminders: Boolean = true,
+    val history: Boolean = true,
+    val categories: Boolean = true,
+    val settings: Boolean = true
+) {
+    val hasAnySelected: Boolean
+        get() = reminders || history || categories || settings
+
+    val isFullReset: Boolean
+        get() = reminders && history && categories && settings
+}
+
 class PaymentRepository(
     private val database: PayPingDatabase,
     private val settingsRepository: SettingsRepository,
@@ -454,17 +467,51 @@ class PaymentRepository(
         historyDao.deleteAll()
     }
 
-    suspend fun fullReset() {
-        val allReminders = reminderDao.getAllIncludingArchived().map { it.toDomain() }
-        allReminders.forEach { reminder ->
-            alarmScheduler.cancelReminder(reminder.id, reminder.remindDaysBefore)
+    suspend fun fullReset(options: ResetOptions = ResetOptions()) {
+        if (!options.hasAnySelected) return
+        if (options.reminders) {
+            val allReminders = reminderDao.getAllIncludingArchived().map { it.toDomain() }
+            allReminders.forEach { reminder ->
+                alarmScheduler.cancelReminder(reminder.id, reminder.remindDaysBefore)
+            }
         }
         database.withTransaction {
-            categoryDao.deleteAll()
-            reminderDao.deleteAll()
-            historyDao.deleteAll()
+            if (options.categories) {
+                if (!options.reminders || !options.history) {
+                    val builtInUids = BuiltInCategory.entries.mapTo(HashSet()) { it.uid }
+                    categoryDao.getAll()
+                        .map { it.uid }
+                        .filterNot { it in builtInUids }
+                        .forEach { uid ->
+                            if (!options.reminders) {
+                                reminderDao.reassignCategory(
+                                    oldCategoryUid = uid,
+                                    targetCategoryUid = BuiltInCategory.OTHER.uid
+                                )
+                            }
+                            if (!options.history) {
+                                historyDao.reassignCategory(
+                                    oldCategoryUid = uid,
+                                    targetCategoryUid = BuiltInCategory.OTHER.uid
+                                )
+                            }
+                        }
+                }
+                categoryDao.deleteAll()
+            }
+            if (options.reminders) {
+                reminderDao.deleteAll()
+            }
+            if (options.history) {
+                historyDao.deleteAll()
+            }
         }
-        settingsRepository.resetAllSettings()
+        if (options.settings) {
+            settingsRepository.resetAllSettings()
+            if (!options.reminders) {
+                rescheduleAllReminders()
+            }
+        }
     }
 
     suspend fun rescheduleAllReminders() {

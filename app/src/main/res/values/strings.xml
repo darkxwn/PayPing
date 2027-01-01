@@ -494,12 +494,15 @@
     <string name="security_reset_step1_confirm">Continue</string>
     <string name="security_reset_step2_title">Confirm reset</string>
     <string name="security_reset_step2_body">Type \"%1$s\" below to permanently erase all PayPing data.</string>
+    <string name="security_reset_step2_body_selected">Type \"%1$s\" below to permanently erase the selected data.</string>
     <string name="security_reset_confirm_word">Reset</string>
     <string name="security_reset_back">Back</string>
     <string name="security_reset_step2_confirm">Reset everything</string>
+    <string name="security_reset_step2_confirm_selected">Reset selected</string>
     <string name="security_reset_auth_title">Confirm full reset</string>
     <string name="security_reset_auth_subtitle">Verify with fingerprint, PIN, or pattern</string>
     <string name="snackbar_full_reset_success">All data and settings have been reset</string>
+    <string name="snackbar_selected_reset_success">Selected data has been reset</string>
     <string name="field_subscription_form_label">Subscription plan</string>
     <string name="subscription_form_personal">Personal</string>
     <string name="subscription_form_family">Family</string>

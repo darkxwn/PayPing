@@ -39,6 +39,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -71,6 +73,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.darkxwn.payping.R
+import com.darkxwn.payping.data.repository.ResetOptions
 import com.darkxwn.payping.domain.model.AppLockTimeout
 import com.darkxwn.payping.domain.model.AppSettings
 import com.darkxwn.payping.ui.components.PayPingModalBottomSheet
@@ -85,7 +88,7 @@ fun SecurityScreen(
     onAppLockEnabledChange: (Boolean) -> Unit,
     onAppLockTimeoutChange: (AppLockTimeout) -> Unit,
     onHideNotificationAmountsChange: (Boolean) -> Unit,
-    onFullReset: () -> Unit,
+    onFullReset: (ResetOptions) -> Unit,
     onShowMessage: (String) -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -261,7 +264,7 @@ fun SecurityScreen(
             step = resetConfirmStep,
             onStepChange = { resetConfirmStep = it },
             onDismiss = { resetConfirmStep = 0 },
-            onConfirmed = {
+            onConfirmed = { options ->
                 resetConfirmStep = 0
                 if (AppLockHelper.canUseDeviceLock(context)) {
                     val activity = context.findFragmentActivity()
@@ -272,7 +275,7 @@ fun SecurityScreen(
                             activity = activity,
                             title = resetPromptTitle,
                             subtitle = resetPromptSubtitle,
-                            onSuccess = onFullReset,
+                            onSuccess = { onFullReset(options) },
                             onCancelOrError = { err ->
                                 if (!err.isNullOrBlank()) {
                                     onShowMessage(err)
@@ -281,7 +284,7 @@ fun SecurityScreen(
                         )
                     }
                 } else {
-                    onFullReset()
+                    onFullReset(options)
                 }
             }
         )
@@ -293,10 +296,11 @@ private fun FullResetBottomSheet(
     step: Int,
     onStepChange: (Int) -> Unit,
     onDismiss: () -> Unit,
-    onConfirmed: () -> Unit
+    onConfirmed: (ResetOptions) -> Unit
 ) {
     val confirmWord = stringResource(R.string.security_reset_confirm_word)
     var typedWord by remember { mutableStateOf("") }
+    var options by remember { mutableStateOf(ResetOptions()) }
     val isWordMatched = typedWord.trim().equals(confirmWord, ignoreCase = true)
 
     PayPingModalBottomSheet(onDismissRequest = onDismiss) {
@@ -378,10 +382,10 @@ private fun FullResetBottomSheet(
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = if (currentStep == 1) {
-                                stringResource(R.string.security_reset_step1_subtitle)
-                            } else {
-                                stringResource(R.string.security_reset_step2_body, confirmWord)
+                            text = when {
+                                currentStep == 1 -> stringResource(R.string.security_reset_step1_subtitle)
+                                options.isFullReset -> stringResource(R.string.security_reset_step2_body, confirmWord)
+                                else -> stringResource(R.string.security_reset_step2_body_selected, confirmWord)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -398,24 +402,31 @@ private fun FullResetBottomSheet(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    .padding(vertical = 6.dp)
                             ) {
                                 ResetImpactRow(
                                     icon = Icons.Rounded.EventRepeat,
-                                    text = stringResource(R.string.security_reset_item_reminders)
+                                    text = stringResource(R.string.security_reset_item_reminders),
+                                    checked = options.reminders,
+                                    onToggle = { options = options.copy(reminders = !options.reminders) }
                                 )
                                 ResetImpactRow(
                                     icon = Icons.Rounded.History,
-                                    text = stringResource(R.string.security_reset_item_history)
+                                    text = stringResource(R.string.security_reset_item_history),
+                                    checked = options.history,
+                                    onToggle = { options = options.copy(history = !options.history) }
                                 )
                                 ResetImpactRow(
                                     icon = Icons.Rounded.Category,
-                                    text = stringResource(R.string.security_reset_item_categories)
+                                    text = stringResource(R.string.security_reset_item_categories),
+                                    checked = options.categories,
+                                    onToggle = { options = options.copy(categories = !options.categories) }
                                 )
                                 ResetImpactRow(
                                     icon = Icons.Rounded.Settings,
-                                    text = stringResource(R.string.security_reset_item_settings)
+                                    text = stringResource(R.string.security_reset_item_settings),
+                                    checked = options.settings,
+                                    onToggle = { options = options.copy(settings = !options.settings) }
                                 )
                             }
                         }
@@ -467,6 +478,7 @@ private fun FullResetBottomSheet(
                                     typedWord = ""
                                     onStepChange(2)
                                 },
+                                enabled = options.hasAnySelected,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.error,
                                     contentColor = MaterialTheme.colorScheme.onError
@@ -519,8 +531,8 @@ private fun FullResetBottomSheet(
                                 )
                             }
                             Button(
-                                onClick = onConfirmed,
-                                enabled = isWordMatched,
+                                onClick = { onConfirmed(options) },
+                                enabled = isWordMatched && options.hasAnySelected,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.error,
                                     contentColor = MaterialTheme.colorScheme.onError
@@ -531,7 +543,10 @@ private fun FullResetBottomSheet(
                                 shape = RoundedCornerShape(14.dp)
                             ) {
                                 Text(
-                                    text = stringResource(R.string.security_reset_step2_confirm),
+                                    text = stringResource(
+                                        if (options.isFullReset) R.string.security_reset_step2_confirm
+                                        else R.string.security_reset_step2_confirm_selected
+                                    ),
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -546,10 +561,15 @@ private fun FullResetBottomSheet(
 @Composable
 private fun ResetImpactRow(
     icon: ImageVector,
-    text: String
+    text: String,
+    checked: Boolean,
+    onToggle: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Checkbox, onClick = onToggle)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -557,20 +577,33 @@ private fun ResetImpactRow(
             modifier = Modifier
                 .size(32.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f)),
+                .background(
+                    if (checked) MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+                    else MaterialTheme.colorScheme.surfaceContainerHighest
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
+                tint = if (checked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(17.dp)
             )
         }
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = if (checked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Checkbox(
+            checked = checked,
+            onCheckedChange = { onToggle() },
+            colors = CheckboxDefaults.colors(
+                checkedColor = MaterialTheme.colorScheme.error,
+                checkmarkColor = MaterialTheme.colorScheme.onError,
+                uncheckedColor = MaterialTheme.colorScheme.outline
+            )
         )
     }
 }

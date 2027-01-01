@@ -317,6 +317,7 @@ fun PayPingAppScreen(
                 )
                 UiFeedbackEvent.ImportError -> context.getString(R.string.snackbar_import_error)
                 UiFeedbackEvent.FullResetSuccess -> context.getString(R.string.snackbar_full_reset_success)
+                UiFeedbackEvent.SelectedResetSuccess -> context.getString(R.string.snackbar_selected_reset_success)
             }
             snackbarHostState.showSnackbar(message)
         }
@@ -577,13 +578,15 @@ fun PayPingAppScreen(
                                     onAppLockEnabledChange = { viewModel.setAppLockEnabled(it) },
                                     onAppLockTimeoutChange = { viewModel.setAppLockTimeout(it) },
                                     onHideNotificationAmountsChange = { viewModel.setHideNotificationAmounts(it) },
-                                    onFullReset = {
-                                        viewModel.performFullReset {
-                                            navController.navigate(TopTab.Home.route) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    inclusive = false
+                                    onFullReset = { options ->
+                                        viewModel.performFullReset(options) {
+                                            if (options.isFullReset) {
+                                                navController.navigate(TopTab.Home.route) {
+                                                    popUpTo(navController.graph.findStartDestination().id) {
+                                                        inclusive = false
+                                                    }
+                                                    launchSingleTop = true
                                                 }
-                                                launchSingleTop = true
                                             }
                                         }
                                     },

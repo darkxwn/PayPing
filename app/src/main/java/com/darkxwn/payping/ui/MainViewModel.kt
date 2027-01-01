@@ -13,6 +13,7 @@ import com.darkxwn.payping.PayPingApp
 import com.darkxwn.payping.R
 import com.darkxwn.payping.data.repository.ImportSummary
 import com.darkxwn.payping.data.repository.MarkDoneResult
+import com.darkxwn.payping.data.repository.ResetOptions
 import com.darkxwn.payping.data.repository.SnoozeResult
 import com.darkxwn.payping.data.repository.UndoPaymentResult
 import com.darkxwn.payping.data.update.AppUpdateManager
@@ -91,6 +92,7 @@ sealed interface UiFeedbackEvent {
     data class ImportSuccess(val summary: ImportSummary) : UiFeedbackEvent
     data object ImportError : UiFeedbackEvent
     data object FullResetSuccess : UiFeedbackEvent
+    data object SelectedResetSuccess : UiFeedbackEvent
 }
 
 data class UpdateUiState(
@@ -327,12 +329,23 @@ class PayPingViewModel(
         }
     }
 
-    fun performFullReset(onCompleted: () -> Unit = {}) {
+    fun performFullReset(
+        options: ResetOptions = ResetOptions(),
+        onCompleted: () -> Unit = {}
+    ) {
+        if (!options.hasAnySelected) return
         viewModelScope.launch {
-            paymentRepository.fullReset()
-            (app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancelAll()
-            _isAppUnlocked.value = true
-            _events.emit(UiFeedbackEvent.FullResetSuccess)
+            paymentRepository.fullReset(options)
+            if (options.reminders) {
+                (app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancelAll()
+            }
+            if (options.settings) {
+                _isAppUnlocked.value = true
+            }
+            _events.emit(
+                if (options.isFullReset) UiFeedbackEvent.FullResetSuccess
+                else UiFeedbackEvent.SelectedResetSuccess
+            )
             onCompleted()
         }
     }

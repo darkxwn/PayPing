@@ -494,12 +494,15 @@
     <string name="security_reset_step1_confirm">Продолжить</string>
     <string name="security_reset_step2_title">Подтвердите сброс</string>
     <string name="security_reset_step2_body">Введите слово «%1$s», чтобы полностью стереть все данные PayPing.</string>
+    <string name="security_reset_step2_body_selected">Введите слово «%1$s», чтобы удалить выбранные данные PayPing.</string>
     <string name="security_reset_confirm_word">Сбросить</string>
     <string name="security_reset_back">Назад</string>
     <string name="security_reset_step2_confirm">Сбросить всё</string>
+    <string name="security_reset_step2_confirm_selected">Сбросить</string>
     <string name="security_reset_auth_title">Подтвердите сброс</string>
     <string name="security_reset_auth_subtitle">Подтвердите отпечатком, PIN-кодом или ключом</string>
     <string name="snackbar_full_reset_success">Все данные и настройки сброшены</string>
+    <string name="snackbar_selected_reset_success">Выбранные данные сброшены</string>
     <string name="field_subscription_form_label">Форма подписки</string>
     <string name="subscription_form_personal">Личная</string>
     <string name="subscription_form_family">Семейная</string>
